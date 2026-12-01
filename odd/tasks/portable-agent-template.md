@@ -1,0 +1,28 @@
+# Portable agent template
+
+## Objective
+Create a reusable project-root starter under `project/` for Codex, Claude Code, Pi, and OpenCode, based on the existing SDD notes and three course PDFs. Preserve the original template files as references; do not copy them into a new project. The project's rules, specifications, and role contracts must remain model-neutral. Runtime-specific wiring must not pretend to be universal.
+
+## Scope and constraints
+- Target: `E:\Full Stack Jose Carlos\Desarrollo con IA\spec_template` (not a Git repository).
+- Starter layout: root `AGENTS.md`, `MEMORY.md`, `docs/constitution.md`, `specs/001-example/{spec,plan,tasks}.md`, `tests/` guidance, and explicit code placeholder guidance. Add tool-specific adapters only where verified.
+- Preserve existing files in place; update root README to distinguish the new starter from the previous notes.
+- Small changes may bypass full spec ceremony. Substantial work uses approval gates for spec and plan, one bounded writing task, independent checks, and honest evidence; the agent never grants its own approval.
+- Avoid assumed provider model IDs, mandatory Jev, hardcoded project stack, secrets, or unconditional test commands.
+- No Git repository exists, so branch/work-unit commits are unavailable; do not initialize Git or claim commit evidence.
+
+## Tasks
+- [x] T1. Build the model-neutral project starter, role/handoff contracts, and installation guidance. Check: source files clearly separate rules, transient memory, constitution, requirements, plan, task evidence, and small/full path; preserve original files. Evidence: delegated writer created `project/` starter and independently delegated verifier checked approvals, roles, evidence, paths, and original file presence. Documentation-only: no meaningful runnable RED/GREEN. Writer reported hashes unchanged for old non-README files; independent verifier did not verify byte equality. Two minor root-relative reference/tree caveats deferred to T3.
+- [x] T2. Add concise runtime adapters or setup instructions for OpenCode, Claude Code, Codex, and Pi. Evidence: native role definitions aligned to official documentation; independent verifier found and correction resolved Claude verifier lacking Bash. Codex verifier intentionally retains read-only sandbox and reports write-needing tests blocked; Pi fallback requires human verification or trusted subagent integration. Four TOML files parsed; nine Markdown agent files passed only opening-delimiter check. At T2 closure, runtime discovery/permissions and full YAML validity were deferred to T3.
+- [x] T3. Verify a fresh-copy walkthrough (small fix and approved feature), lint/parse adapter artifacts where applicable, check all references, report unsupported runtime checks and review size. Evidence: independent dry-run of both paths identified two documentation contradictions, corrected by scoped writer, independently rechecked as passing. `find project -type f` counted 25 starter files/389 lines; parser checked 4 TOML and 10 YAML frontmatters; local Markdown links resolved. Original v0 paths remain but baseline byte hashes unavailable for independent confirmation. No app tests/build/lint apply to the template; actual native runtime loading and effective permissions were not smoke-tested.
+
+- [x] T4. Make `project/AGENTS.md` the rich canonical project instructions, adapt the original scaffold without fixed stack or commands, remove the approved `project/CLAUDE.md` bridge, and revise `project/README.md` Claude onboarding. Evidence: scoped writer authored 62-line scaffold and updated Claude guidance; its tool denied deletion, so parent removed the exact user-approved bridge and confirmed absence. Parent read back both files; original root `AGENTS.md` was outside writer surfaces. Independent regression check remains T5.
+- [x] T5. Independently verify Claude AGENTS-only precedence guidance, fresh-copy documentation links, instruction completeness and no regression to the four adapter roles. Evidence: delegated verifier confirmed canonical AGENTS sections, conditional commands and Git, concrete uncertainty/human gates, valid references, absent `project/CLAUDE.md`, and all four `.claude/agents/` files present. No Claude runtime session; effective auto-loading untested. Original root AGENTS retained structurally but no baseline hash for byte equality.
+
+## Progress and evidence
+- 2026: User approved the design plan and clarified that the starter must apply to Codex, Claude Code, Pi, and OpenCode, with the project-root layout. Current tree inspected read-only; no source files changed before this tracking document.
+- T1 complete. `gentle_review assess` unavailable: target is not a Git worktree. No commit possible; no Git initialized.
+- T2 complete after independently reported verifier mismatch and bounded correction.
+- T3 complete after independent structural audit and follow-up correction. A writer's `git status` attempt failed as expected because the target is not a Git repository. Native runtime smoke tests and permission behavior remain unverified; on a real project choose an adapter and test its loading and one delegated task before trusting it. No commit created or claimed.
+- User explicitly approved the follow-up: strengthen canonical AGENTS from original scaffold, remove CLAUDE bridge for current Claude Code; preserve runtime-specific `.claude/agents/` roles.
+- T4 complete with parent-performed removal after bounded worker tool refused deletes. T5 independent structural check passed. Documentation-only work: no meaningful runnable RED/GREEN. Actual Claude Code auto-loading and other native runtime behavior remain pending a real project smoke test; no Git work-unit commit is possible in this template directory.
