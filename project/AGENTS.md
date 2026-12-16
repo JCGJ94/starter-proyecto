@@ -55,11 +55,18 @@ Documenta solo comandos confirmados en los archivos del proyecto. Si existen, an
 4. Usa comandos confirmados y comprobaciones proporcionales al riesgo y alcance; registra comandos y resultados exactos, incluidos fallos, omisiones y comprobaciones no disponibles, sin declarar completo mientras quede una requerida pendiente. Aplica RED/GREEN solo cuando una prueba de comportamiento significativa sea viable; explica la excepción documental o no ejecutable. El agente principal/coordinador registra en `MEMORY.md` checkpoints reales de planificación, cada validación significativa (también fallida, bloqueada u omitida, con motivo) y el cierre o pausa de la tarea, siguiendo allí la plantilla, privacidad y política de conservación. Las specs siguen siendo la fuente de verdad.
 5. Pide verificación independiente cuando corresponda y deja la aceptación final a una persona. Entrega resumen, archivos, evidencia, validación, riesgos y revisión pendiente según el flujo.
 
+### Adaptador Codex
+
+Codex usa al agente principal ordinario como coordinador; sigue este `AGENTS.md` y `docs/agent-workflow.md` para conservar responsabilidad de usuario, alcance, aprobaciones y entrega. No crees ni presupongas un TOML de agente principal. Los TOML en `.codex/agents/` describen solo especialistas que el coordinador puede invocar.
+
+Para trabajo sustancial, el coordinador puede pedir al explorer un mapa limitado con hallazgos sustentados por `ruta:línea`, dependencias y dudas explícitas. El planner entrega primero una propuesta de `spec.md` como borrador; el verificador realiza QA preaprobación (modo A), y solo después de aprobación humana explícita de la spec el planner propone juntos `plan.md` y `tasks.md`. Ningún borrador ni resultado de especialista aprueba contenido. Después de aprobación explícita de ambos, asigna una sola tarea aprobada a un implementador, indicando sus rutas autorizadas y comprobaciones. Solicita al verificador independiente el mapeo de cada RF a evidencia y resultado (modo B); mantén separada la evidencia de ejecución de comandos del juicio independiente. Una comprobación requerida fallida o bloqueada no es conforme ni puede presentarse como verde; informa el impedimento y deja la decisión correspondiente a la persona.
+
+Codex requiere en cada agente delegado `name`, `description` y `developer_instructions`. `sandbox_mode` describe el sandbox del agente (aquí `read-only` para explorer y verifier; `workspace-write` para planner que redacta artefactos y para implementer), no impone una lista de rutas. En particular, `workspace-write` no garantiza aislamiento por ruta: el coordinador debe instruir el alcance exacto y no afirmar que Codex lo hace cumplir. Las políticas efectivas también dependen de configuración y política externa. El planner solo puede redactar los artefactos de su fase en rutas autorizadas; no escribe código. Si un modo de verificación no puede ejecutar una comprobación requerida bajo su sandbox de solo lectura, debe informar bloqueado con honestidad, no cambiar permisos ni declarar verde.
+
 ## Documentación relacionada
 
 - `docs/constitution.md` — propósito, límites e invariantes aprobados.
 - `docs/agent-workflow.md` — proceso, puertas de aprobación, evidencia y entrega.
-- `docs/codex-adapter.md` — uso de los especialistas de Codex (solo si usas Codex).
 - `specs/` — fuente de verdad de requisitos, planes y tareas de cada feature.
 - `MEMORY.md` — registro manual, breve y cronológico de checkpoints; debe leerse explícitamente y no se carga universalmente. No sustituye reglas ni la fuente de verdad `specs/`.
 - `README.md` — instalación y configuración de este starter.
