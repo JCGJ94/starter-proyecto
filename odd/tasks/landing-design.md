@@ -16,7 +16,7 @@ Branch: preview-spec-template-review. Test runner: none (docs); checks are front
 
 | ID | Specs | Owner | Status | Commit |
 |---|---|---|---|---|
-| T1 | S2–S5 | main | done | see Log |
+| T1 | S2–S5 | main | done | d16c1ad |
 
 ## Log
 
@@ -25,3 +25,4 @@ Branch: preview-spec-template-review. Test runner: none (docs); checks are front
 - L3: Evidence: recordmee.com, 3d.site.recordmee.com, skill.lounchpad.com return Vercel `402 DEPLOYMENT_DISABLED`. Scrolltide terms §3 forbid redistributing templates or prompts, modified or not. shadcn/ui is MIT. agentskills.io spec: `name` must match the directory, description ≤1024 chars, SKILL.md under 500 lines.
 - L4: [AMBAR] New module `skills/landing-design/` (correct spelling); the untracked `skiills/` folder is left untouched.
 - L5: Decision: CTA and 3D patterns are written as general practice, not as observed from cta.gallery or recordmee, because no screenshots were inspected and recordmee is offline.
+- L6 (2026-12-16): User approved deleting the untracked `skiills/` folder ("si"); 8 files removed. Its content is superseded by `skills/landing-design/`.
