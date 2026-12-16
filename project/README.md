@@ -15,7 +15,8 @@ project-root/
 ├── .pi/                              # notas de integración opcionales; no instaladas por defecto
 ├── docs/
 │   ├── constitution.md               # invariantes duraderas del proyecto
-│   └── agent-workflow.md             # ciclo de trabajo y evidencia
+│   ├── agent-workflow.md             # ciclo de trabajo y evidencia
+│   └── codex-adapter.md              # opcional; solo para Codex
 ├── specs/
 │   └── 001-example/                  # ejemplo ilustrativo: reemplazar o eliminar
 │       ├── spec.md                   # requisitos y criterios verificables
@@ -53,8 +54,8 @@ No hay `src/` por defecto; créala solo si el proyecto la necesita. `project/` e
 ## Codex
 
 - Copia `project/.codex/agents/` a `.codex/agents/` en la raíz. Cada especialista es un TOML independiente con `name`, `description`, `developer_instructions` y `sandbox_mode`.
-- Codex descubre subagentes allí cuando la versión y configuración del usuario admiten subagentes. `read-only` se usa para explorer, planner y verifier; implementer usa `workspace-write`.
-- Codex documenta estos modos de sandbox, no una lista portable de rutas editables: `workspace-write` no restringe al agente a las rutas citadas en sus instrucciones sin una política externa. Explorer, planner y verifier conservan `read-only`; el verifier solo ejecuta comprobaciones permitidas en ese sandbox. Si una prueba requerida necesita escribir, no declares verde ni cambies silenciosamente a `workspace-write`: informa bloqueo y pide decisión humana o un verificador aislado aprobado explícitamente. La revisión independiente de requisitos/RF es distinta de la ejecución independiente de pruebas; registra ambas por separado. Confirma sandbox, approvals y configuración activa antes de confiar en límites. Consulta [Subagents](https://developers.openai.com/codex/subagents).
+- Codex descubre subagentes allí cuando la versión y configuración del usuario admiten subagentes. `read-only` se usa para explorer y verifier; planner (redacta artefactos) e implementer usan `workspace-write`. Detalle en `docs/codex-adapter.md`.
+- Codex documenta estos modos de sandbox, no una lista portable de rutas editables: `workspace-write` no restringe al agente a las rutas citadas en sus instrucciones sin una política externa. Explorer y verifier conservan `read-only`; el verifier solo ejecuta comprobaciones permitidas en ese sandbox. Si una prueba requerida necesita escribir, no declares verde ni cambies silenciosamente a `workspace-write`: informa bloqueo y pide decisión humana o un verificador aislado aprobado explícitamente. La revisión independiente de requisitos/RF es distinta de la ejecución independiente de pruebas; registra ambas por separado. Confirma sandbox, approvals y configuración activa antes de confiar en límites. Consulta [Subagents](https://developers.openai.com/codex/subagents).
 
 ## Pi
 
