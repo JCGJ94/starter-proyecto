@@ -46,4 +46,16 @@ Keep this file short: promoted entries can be collapsed to one line each once th
   Evidence: `sources.md`, checked 2026-12-16.
   Status: promoted to sources.md#rules
 
+- 2026-12-17 · research · cinematic journeys
+  Success: five scroll references analyzed in a real browser (screenshots at scroll steps, detected libraries, frames from interaction clips). Reading code alone missed how the effects actually look.
+  Rule: analyze references in a real browser at several scroll positions and in a mobile viewport before writing a recipe from them; extract frames from clips instead of guessing.
+  Evidence: Codrops Cinematic3DScroll, Codrops Rotating On-Scroll, Monogrid and Wamos clips, joseph-san.com.
+  Status: new
+
+- 2026-12-17 · research · cinematic journeys
+  Success: continuous scroll journeys come from three techniques (pre-rendered video, real-time 3D camera, CSS 3D on images); the strongest pages combine them and end on an interactive stage.
+  Rule: choose the journey technique per chapter and plan the final frame as an interactive stage when the visitor must act.
+  Evidence: scroll-world, Codrops demos; restaurant concept 2026-12-17.
+  Status: promoted to media-pipeline.md#route-g, motion.md#continuous-journey
+
 ## Entries

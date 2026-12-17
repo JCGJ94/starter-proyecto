@@ -28,6 +28,10 @@ Motion must earn attention. Each page gets **one signature effect** and a few su
 | Magnetic or pressed CTA | button follows pointer or presses into shadow | pointer events + transform | low | standard hover |
 | Color-block wipe | section color takes over the viewport | clip-path or scaleY on a fixed layer | medium | hard section change |
 | Cursor-reactive UI | hero UI reacts to pointer | pointer events on product mockup | medium | static product UI |
+| Gallery dive | pinned bento grid; one cell grows until it fills the viewport, the rest leave the screen | ScrollTrigger `pin` + `scrub` + Flip between two grid states + `expoScale` ease (makes the zoom feel like a constant-speed camera) | low | static grid, then the large image in the next section |
+| 3D rotating gallery | images rotate in perspective while passing, with a giant name band | CSS 3D transforms on DOM images, scroll-linked; no WebGL | low | flat images in normal flow |
+| Skin change | the same object changes appearance on scroll (photo → wireframe → blueprint) without changing framing | stacked, registered renders cross-faded by progress, or a shader mix | medium | photo only |
+| Camera path | a real-time 3D camera travels through a scene as the page scrolls | Three.js or React Three Fiber camera on a spline, progress from scroll | high | poster image per chapter |
 
 Minimal reveal with a fallback:
 
@@ -81,6 +85,16 @@ Shader checklist:
 - Provide a CSS gradient or poster when WebGL is unavailable or the context is lost.
 - Reduced motion: render one still frame.
 - Text over a shader keeps contrast at every frame; test the brightest and darkest moments.
+
+## Continuous journey: three ways to build it
+
+| Way | Look | Interactivity | Weight | Use when |
+|---|---|---|---|---|
+| Pre-rendered video scrubbed by scroll (`media-pipeline.md` routes D and F) | photoreal, cinematic | none during the journey | light to medium; mobile-friendly with proper encoding | realistic places and products |
+| Real-time 3D camera path | stylized or modeled | full | heavy; needs a loading state and a fallback | the scene must react to the visitor |
+| CSS 3D on images | depth through perspective | hover and click | lightest | galleries, menus, portfolios |
+
+Combine them: a video journey that ends on an interactive stage (`media-pipeline.md` route G), or CSS 3D galleries between video chapters. Heavy real-time worlds need a loading screen, an audio opt-in when there is sound, and a light path for low-power devices.
 
 ## 3D
 

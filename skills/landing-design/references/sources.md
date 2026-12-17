@@ -26,6 +26,11 @@ Last reviewed: 2026-12-16. Re-check a provider's terms before relying on an entr
 | Shader and WebGL scenes | Unicorn Studio | Editable shader scenes embedded with its runtime | Per its terms; the runtime is required | MCP with OAuth and an open editor tab |
 | 3D scenes | Spline | Editable interactive 3D | Per plan; self-hosted code export is not on every plan | MCP inside its desktop app |
 | Animation timelines | Theatre.js | Keyframed animation of DOM, SVG, Three.js | Yes, Apache-2.0 | Code only; ship without its Studio editor |
+| Scroll journey technique | scroll-world skill (github.com/oso95/scroll-world) | Chained image-to-video flights, seam rule, scrub engine (route F) | Yes, MIT; keep the notice if code is copied. Its default pipeline uses paid generation services | Agent skill, installable in several agents |
+| Scroll and 3D tutorials | Codrops (tympanus.net/codrops) | Demos with articles and GitHub repos: camera paths, 3D image rotations, depth galleries | Per repository; many are MIT, check each | Browser, GitHub |
+| Scroll animation library | GSAP with ScrollTrigger and Flip; demos at demos.gsap.com | Pin, scrub, layout transitions | Its own no-charge license, not MIT; read it before shipping in templates | npm `gsap` |
+| Interaction clips with live links | Awwwards Inspiration | Short clips of interactions, each linked to the live site | No; inspiration only | Browser; clip frames can be extracted for analysis |
+| Full 3D portfolio worlds | for example joseph-san.com | Inspiration for real-time 3D journeys | No; the site states unauthorized use is prohibited | Browser |
 | Fonts | Google Fonts, bestfreefonts.com, foundry sites | Type pairs from `directions.md` | Yes when SIL OFL or similar; check the downloaded license file | Direct download; prefer self-hosting |
 
 ## Offline or unusable (checked 2026-12-16)

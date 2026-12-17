@@ -61,6 +61,7 @@ Hand-offs are the design spec (step 4 output) and the defect list (step 8 output
 | Only still images are available but motion is wanted | Use the image-to-video or image-motion routes in `media-pipeline.md`. Video is never a prerequisite. |
 | No video generator is available | Use code-driven motion on the still (layered parallax, depth-map displacement, masked reveals) or ship a static hero. |
 | An asset comes from social media, a gallery, or a paid library | Inspiration only until rights are verified for this use; see `sources.md`. |
+| The page should feel like one continuous journey through places | Use the chained flight (route F) and, if the visitor must act at the end, the video-to-interaction stage (route G) in `media-pipeline.md`. |
 | Interactive 3D is requested | Choose explicitly: pre-rendered video, WebGL/canvas, or static. Generated video with "depth" is not interactive 3D. |
 | Two sections look alike | Redesign or delete one before building further. |
 | Text is hard to read over media | Fix placement, type, contrast, or a documented subtle gradient; do not add boxes or chrome. |

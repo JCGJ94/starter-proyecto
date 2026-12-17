@@ -11,6 +11,8 @@ A reference video is never required. Good still images are enough: current image
 | C. Image to video | an image-to-video model you can use | cinematic hero, ambient loops | generation time, artifacts, file size |
 | D. Frame sequence scrub | a video from route C or a source video | scroll-scrubbed scenes that must be smooth on mobile and Safari | many files; needs a load budget |
 | E. Reference video input | a reference clip | extracting a direction and motion intent | rights of the clip; inspiration only |
+| F. Chained flight | an image-to-video model with start **and** end frame control | one continuous camera journey through several scenes, no cuts | several generations; budget and seam QA required |
+| G. Video to interaction | route C, D, or F plus a planned final frame | a scroll journey that ends on a stage where the visitor interacts (products, dishes, configurator) | registration between video and DOM layers |
 
 Every route ends with: poster image, reduced-motion behavior, failure fallback, and an asset manifest entry.
 
@@ -111,6 +113,32 @@ function frame() {
 - Formats: MP4 (H.264) plus WebM (VP9/AV1) or AVIF/WebP for images; responsive variants by width.
 - Set a size budget in the design spec. Without one, treat a hero background over a few megabytes as a risk to review.
 - Test on slow network, data saver, low-memory mobile, iOS Safari, and Android before claiming it works.
+
+## Route F: chained flight (continuous journey through scenes)
+
+Technique learned from the MIT-licensed `scroll-world` skill (github.com/oso95/scroll-world): the camera enters each scene and flows to the next one without a visible cut.
+
+1. **Scene stills:** one image per scene in one consistent style (same lighting, palette, lens, and camera height). Re-generate any still that breaks cohesion before continuing.
+2. **Scene clips:** one image-to-video clip per scene, starting from its still.
+3. **Seam rule:** a connector clip between scene *i* and scene *i+1* uses as start frame the **last frame of clip i** and as end frame the **first frame of clip i+1**, both extracted from the **rendered videos**, never from the stills. Only models that accept both start and end frames can hold a seam; a reference-image-only model cannot.
+4. **Camera grammar:** choose one per page: a continuous forward take (walkthroughs, interiors, realistic places) or dive-in plus aerial connectors (miniature or diorama worlds).
+5. **Previz first:** render the whole chain once at low resolution to validate the journey and seams, then render the final quality. State the number of generations and the estimated cost before spending.
+6. **Encoding for scrubbing:** desktop around 1080p with a keyframe every ~8 frames; mobile around 720p with a keyframe every ~4 frames (a phone decodes from the nearest keyframe on every seek). Never upscale beyond the native output. No audio, `faststart`.
+7. **Mobile:** render a native 9:16 chain composed for phones when budget allows; a center crop of the 16:9 film is a stopgap that must be stated.
+8. **Engine:** load each clip as a Blob so it is always seekable, scrub `currentTime` per named scene interval, cross-fade briefly at seams, lazy-load clips near their scene, and under reduced motion never load clips (stills only).
+9. **Seam QA:** judge composition continuity at each seam (position, scale, lighting), not a raw similarity score. Scroll forward and backward across every seam.
+
+## Route G: video to interaction (the journey ends on an interactive stage)
+
+The scroll journey (route C, D, or F) arrives at a composition that becomes a static stage, and interactive elements appear on it. Example: the camera travels through a restaurant and lands on an empty table seen from above; dishes then appear on the table and the visitor swaps them.
+
+1. **Plan the final frame first.** Generate or shoot the stage image deliberately (for example an empty table, top-down camera, defined empty area for the product). Use it as the **end frame** of the last clip so video and stage match exactly.
+2. **Stage layer:** when the clip reaches its final frame, show the stage still (same pixels) and stop scrubbing. The handoff must be invisible: same crop, same `object-fit`, same position at every viewport size.
+3. **Interactive items:** photograph or generate each item (dish, product) with the **same camera angle, lens, and light direction** as the stage, cut out on a transparent background, and place them in DOM or canvas layers anchored to the stage's empty area in percentages of the stage box.
+4. **Interaction:** swap items with real controls (buttons, swipe, keyboard arrows) and a short transition (cross-fade, slight drop with shadow, or a Flip animation). Each item has a name, description, and price in real text, not baked into the image.
+5. **Return path:** scrolling back up resumes the video from its final frame; scrolling down leaves the stage in normal flow.
+6. **Fallbacks:** under reduced motion or without video, the page opens directly on the stage still with the interactive items; nothing depends on the journey to be usable.
+7. **QA:** check the handoff at several viewport sizes (no jump, no scale pop), keyboard control of the items, item alignment with the stage, and contrast of item text over the stage.
 
 ## Route E: reference video input
 
