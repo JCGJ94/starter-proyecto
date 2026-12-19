@@ -14,6 +14,7 @@ Start from the skeleton that matches the primary action, then add or remove sect
 | Product purchase (physical) | Hero → Detail story (pinned or alternating) → Specs → Reviews → Buy block → FAQ → Footer |
 | Portfolio / studio | Hero → Selected work → Approach → Clients → Contact → Footer |
 | Event | Hero with date and place → Speakers or lineup → Schedule → Venue → Tickets → FAQ → Footer |
+| Place to visit (restaurant, hotel, venue) with a journey | Journey: opening scene → 2–4 chapters → stage → Proof strip → Story → Visit (hours, map, access) → Final CTA → Footer. See "Journey pages" below. |
 
 ## Header
 
@@ -102,6 +103,40 @@ Start from the skeleton that matches the primary action, then add or remove sect
 - **Purpose:** navigation, legal, and trust.
 - **Variants:** compact single row; multi-column sitemap; oversized wordmark.
 - **Accept:** legal links, contact, and social present; it is a separate landmark from the final CTA even if they share a visual scene.
+
+## Journey pages
+
+A journey page (direction 10, routes F and G) splits into two halves: the film, which the engine pins and scrubs, and the page after it, in normal flow. Build the film with `journey.md` and `assets/journey-template.html`; the recipes below fix what goes in each part.
+
+### Opening scene (the hero)
+
+- **Purpose:** the hero, inside scene 1. It must work as a static hero before any clip plays.
+- **Content:** eyebrow (category and place), name or claim as the `title`, one line of support, the primary CTA in `cta.primary` and the phone or directions as `cta.secondary`.
+- **Accept:** scene 1's still is the LCP element (preloaded, ≤ 200 KB on mobile); the CTA is usable before the first clip loads; the header CTA stays visible the whole journey; the scroll hint is the only cue.
+
+### Chapter (scenes 2 to n)
+
+- **Purpose:** one idea per place, told by what the camera sees.
+- **Content:** eyebrow, title ≤ 8 words, body ≤ 25 words, up to 3 tags. The copy names what is on screen ("Oak embers, nothing else."), never a generic claim.
+- **Accept:** 2–4 chapters (6 scenes total at most); each chapter shows something the visitor cannot get from a photo of the previous one; copy zone and type identical in every scene; scene `scroll` 1.2–1.8 vh, `linger` on the scene the client cares about most.
+
+### Stage (route G)
+
+- **Purpose:** turn the last frame into an action: choose a dish, a room, a model, a seat.
+- **Content:** 3–6 items with name, one line, price or detail, and a CTA tied to the item when one exists. Item images are cut-outs shot at the stage's angle and light.
+- **Accept:** stage still = the clip's actual last frame (measure it, `journey.md` §3); items placed in the stage's `area`, checked on desktop and mobile; keyboard and swipe both work; the primary CTA is on the stage.
+
+### After the journey
+
+- **Purpose:** the facts a visitor checks before acting, in normal document flow.
+- **Order:** Proof strip (rating with count and source) → Story (people, origin, one photograph) → Visit (hours, address, map link, access, parking, pets) → Final CTA → Footer. Drop any section with no real content.
+- **Accept:** reachable by the skip link before the journey; the first section after the stage uses the sampled canvas so the exit does not flash; hours and address are text, not images; the final CTA repeats the hero label.
+
+### Mobile and fallbacks
+
+- Mobile uses its own 9:16 chain (or crops of the desktop one, `journey.md` §1); the stage `areaMobile` is set and checked.
+- A fixed bottom bar with the primary action and the phone is allowed on mobile once the page is long; hide the in-scene CTA under it so the action does not repeat.
+- Reduced motion, data saver and failed clips all give the stacked or stills mode: every chapter's copy and the stage items stay readable and the CTA stays reachable.
 
 ## CTA patterns
 

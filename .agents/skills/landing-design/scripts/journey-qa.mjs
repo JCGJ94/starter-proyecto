@@ -1,0 +1,346 @@
+// journey-qa.mjs — check a built journey page in a real browser, as a visitor sees it.
+//
+//   node journey-qa.mjs URL [options]          check one page, write OUT/report.{json,html}
+//   node journey-qa.mjs compare DIR_A DIR_B    put two reports side by side (DIR_A/compare.html)
+//
+// Options
+//   --journey SEL   element that holds the journey (default: .lj-root, [data-journey], else the whole page)
+//   --cta SEL       primary call to action; must be visible on load and at every step
+//   --out DIR       output folder (default: ./journey-qa-out)
+//   --label NAME    name shown in reports (default: the URL)
+//   --step N        sweep step in viewport heights (default 0.1)
+//   --settle MS     wait after each scroll before the screenshot (default 300)
+//   --only V        desktop | mobile (default: both)
+//
+// What it measures, per viewport (desktop 1280×720, mobile 390×844 touch):
+//   errors      console errors, page errors, failed or 4xx/5xx requests
+//   lcp         largest contentful paint and its element (local server: compare runs, not absolute)
+//   bytes       transferred bytes by type after the whole page was scrolled
+//   pops        sweeps the journey in small steps and diffs consecutive screenshots;
+//               a step whose change is far above its neighbours is a visible jump (a seam pop,
+//               a cut, a late image). Each one is saved as a before/after pair to look at.
+//   still runs  stretches of scroll where nothing on screen changes (dead scroll)
+//   reverse     the same scroll position reached from below must look the same
+//   pacing      frame intervals and long tasks while wheel-scrolling through the journey
+//               (headless timing: use it to compare versions, not as a device number)
+//   reduced     prefers-reduced-motion: no horizontal overflow, CTA reachable, journey copy in the DOM
+//
+// Exit code 1 when a FAIL is found (errors, overflow, CTA missing). Pops and pacing are WARN:
+// a person looks at the saved pairs before deciding.
+// Needs Playwright with Chromium. No other dependency.
+
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+let chromium, devices;
+try { ({ chromium, devices } = require('playwright')); }
+catch { console.error('Playwright is not installed; install it to run this check.'); process.exit(2); }
+
+const args = process.argv.slice(2);
+if (args[0] === 'compare') { compare(args[1], args[2]); process.exit(0); }
+
+const opt = { journey: null, cta: null, out: 'journey-qa-out', label: null, step: 0.1, settle: 300, only: null };
+const url = args.find((a, i) => !a.startsWith('--') && !(args[i - 1] || '').startsWith('--'));
+for (let i = 0; i < args.length; i++) {
+  if (!args[i].startsWith('--')) continue;
+  const k = args[i].slice(2), v = args[++i];
+  if (!(k in opt)) { console.error(`unknown option --${k}`); process.exit(2); }
+  opt[k] = ['step', 'settle'].includes(k) ? Number(v) : v;
+}
+if (!url) { console.error('usage: node journey-qa.mjs URL [--journey SEL] [--cta SEL] [--out DIR] [--label NAME]'); process.exit(2); }
+opt.label = opt.label || url;
+
+const VIEWPORTS = {
+  desktop: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
+  mobile: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 },
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : 0; };
+const r1 = (n) => Math.round(n * 10) / 10;
+
+const LCP_INIT = () => {
+  window.__qa = { lcp: 0, lcpEl: '' };
+  try {
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) {
+        window.__qa.lcp = e.startTime;
+        const el = e.element;
+        window.__qa.lcpEl = el ? el.tagName.toLowerCase() + (el.currentSrc || el.src ? ' ' + (el.currentSrc || el.src).split('/').pop() : el.id ? '#' + el.id : '') : '';
+      }
+    }).observe({ type: 'largest-contentful-paint', buffered: true });
+  } catch {}
+};
+
+async function differ(browser) {
+  // Image diff in a blank page: decode both JPEGs, downscale to 160 px wide, mean |ΔRGB| in %.
+  const page = await browser.newPage();
+  await page.setContent('<canvas></canvas>');
+  return async (a, b) => page.evaluate(async ([a, b]) => {
+    const load = (s) => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = 'data:image/jpeg;base64,' + s; });
+    const [ia, ib] = await Promise.all([load(a), load(b)]);
+    const w = 160, h = Math.round(160 * ia.height / ia.width);
+    const c = document.querySelector('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(ia, 0, 0, w, h); const da = g.getImageData(0, 0, w, h).data;
+    g.drawImage(ib, 0, 0, w, h); const db = g.getImageData(0, 0, w, h).data;
+    let s = 0; for (let i = 0; i < da.length; i += 4) s += Math.abs(da[i] - db[i]) + Math.abs(da[i + 1] - db[i + 1]) + Math.abs(da[i + 2] - db[i + 2]);
+    return (s / (w * h * 3 * 255)) * 100;
+  }, [a.toString('base64'), b.toString('base64')]);
+}
+
+async function bounds(page) {
+  return page.evaluate((sel) => {
+    const el = (sel && document.querySelector(sel)) || document.querySelector('.lj-root, [data-journey]');
+    const vh = innerHeight, max = document.documentElement.scrollHeight - vh;
+    if (!el) return { found: false, start: 0, end: max, vh, max };
+    const top = el.getBoundingClientRect().top + scrollY;
+    // Sweep from the top of the journey to one viewport past its end, to catch the exit.
+    return { found: true, start: Math.max(0, top), end: Math.min(max, top + el.offsetHeight), vh, max };
+  }, opt.journey);
+}
+
+async function stepState(page) {
+  return page.evaluate((cta) => {
+    const overflow = document.documentElement.scrollWidth > innerWidth + 1;
+    let ctaVisible = null;
+    if (cta) {
+      ctaVisible = [...document.querySelectorAll(cta)].some((el) => {
+        const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+        if (r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || cs.display === 'none') return false;
+        let o = 1; for (let n = el; n && n.nodeType === 1; n = n.parentElement) o *= Number(getComputedStyle(n).opacity);
+        return o > 0.5 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+      });
+    }
+    return { overflow, ctaVisible };
+  }, opt.cta);
+}
+
+async function runViewport(browser, name, diff, outDir) {
+  const res = { name, fails: [], warns: [], notes: [] };
+  const dir = path.join(outDir, name); fs.mkdirSync(dir, { recursive: true });
+  const ctx = await browser.newContext(VIEWPORTS[name]);
+  await ctx.addInitScript(LCP_INIT);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 200)); });
+  page.on('pageerror', (e) => errors.push('pageerror: ' + String(e.message).slice(0, 200)));
+  page.on('requestfailed', (r) => { const f = r.failure()?.errorText || ''; if (!/ERR_ABORTED/.test(f)) errors.push(`requestfailed: ${r.url().slice(-80)} ${f}`); });
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`http ${r.status()}: ${r.url().slice(-80)}`); });
+
+  await page.goto(url, { waitUntil: 'load' });
+  await sleep(2500);
+  const load = await page.evaluate(() => ({ lcp: window.__qa.lcp, lcpEl: window.__qa.lcpEl }));
+  res.lcp = Math.round(load.lcp); res.lcpEl = load.lcpEl;
+  const s0 = await stepState(page);
+  if (opt.cta && !s0.ctaVisible) res.fails.push('CTA not visible in the first viewport');
+
+  // Sweep
+  const b = await bounds(page);
+  res.journeyFound = b.found;
+  if (!b.found) res.notes.push('no journey element found: the whole page was swept');
+  const stepPx = Math.max(4, Math.round(opt.step * b.vh));
+  const ys = []; for (let y = b.start; y <= b.end; y += stepPx) ys.push(Math.round(y));
+  const shots = [], states = [];
+  for (const y of ys) {
+    await page.evaluate((y) => window.scrollTo(0, y), y);
+    await sleep(opt.settle);
+    shots.push(await page.screenshot({ type: 'jpeg', quality: 70 }));
+    states.push(await stepState(page));
+  }
+  const d = [];
+  for (let i = 0; i + 1 < shots.length; i++) d.push(await diff(shots[i], shots[i + 1]));
+  const pos = (i) => r1((ys[i] - b.start) / b.vh);
+  res.sweep = { steps: ys.length, stepVh: opt.step, lengthVh: r1((b.end - b.start) / b.vh), diffs: d.map(r1), medianDiff: r1(median(d)) };
+
+  // Pops: a change far above the local norm (window of 9 steps, excluding itself).
+  res.pops = [];
+  for (let i = 0; i < d.length; i++) {
+    const near = d.slice(Math.max(0, i - 4), i).concat(d.slice(i + 1, i + 5));
+    const m = median(near);
+    if (d[i] > 6 && d[i] > Math.max(3 * m, m + 8)) {
+      const n = res.pops.length + 1;
+      fs.writeFileSync(path.join(dir, `pop-${n}-a.jpg`), shots[i]);
+      fs.writeFileSync(path.join(dir, `pop-${n}-b.jpg`), shots[i + 1]);
+      res.pops.push({ n, atVh: pos(i), diff: r1(d[i]), localMedian: r1(m) });
+    }
+  }
+  if (res.pops.length) res.warns.push(`${res.pops.length} visible jump(s): look at ${name}/pop-*.jpg`);
+
+  // Still runs: ≥ 1 vh of scroll with no visible change.
+  res.stillRuns = [];
+  for (let i = 0, run = -1; i <= d.length; i++) {
+    const still = i < d.length && d[i] < 0.3;
+    if (still && run < 0) run = i;
+    if (!still && run >= 0) { if ((i - run) * opt.step >= 1) res.stillRuns.push({ fromVh: pos(run), toVh: pos(i) }); run = -1; }
+  }
+
+  // Overflow and CTA at every step
+  const over = states.map((s, i) => (s.overflow ? pos(i) : null)).filter((x) => x !== null);
+  if (over.length) res.fails.push(`horizontal overflow at ${over.length} step(s), first at ${over[0]} vh`);
+  if (opt.cta) {
+    const miss = states.map((s, i) => (s.ctaVisible ? null : pos(i))).filter((x) => x !== null);
+    res.ctaMissingSteps = miss.length;
+    if (miss.length) res.warns.push(`CTA not visible at ${miss.length}/${states.length} steps (first at ${miss[0]} vh)`);
+  }
+
+  // Contact sheet: up to 24 evenly spaced frames
+  const every = Math.max(1, Math.ceil(shots.length / 24));
+  res.sheet = [];
+  for (let i = 0; i < shots.length; i += every) {
+    const f = `f-${String(i).padStart(4, '0')}.jpg`;
+    fs.writeFileSync(path.join(dir, f), shots[i]);
+    res.sheet.push({ file: `${name}/${f}`, atVh: pos(i) });
+  }
+
+  // Reverse: reach 5 positions from below and compare with the forward screenshot.
+  res.reverse = [];
+  for (const k of [0.15, 0.35, 0.55, 0.75, 0.95]) {
+    const i = Math.min(ys.length - 1, Math.floor(k * ys.length));
+    await page.evaluate((y) => window.scrollTo(0, y), Math.min(b.max, ys[i] + 2 * b.vh));
+    await sleep(opt.settle);
+    await page.evaluate((y) => window.scrollTo(0, y), ys[i]);
+    await sleep(Math.max(opt.settle, 600));
+    const back = await page.screenshot({ type: 'jpeg', quality: 70 });
+    const dd = await diff(shots[i], back);
+    res.reverse.push({ atVh: pos(i), diff: r1(dd) });
+    if (dd > 4) fs.writeFileSync(path.join(dir, `reverse-${pos(i)}.jpg`), back);
+  }
+  const badRev = res.reverse.filter((r) => r.diff > 4);
+  if (badRev.length) res.warns.push(`scrolling back does not land on the same picture at ${badRev.map((r) => r.atVh + ' vh').join(', ')}`);
+
+  // Pacing: wheel through the journey at a steady speed.
+  await page.evaluate((y) => window.scrollTo(0, y), b.start);
+  await sleep(800);
+  await page.evaluate(() => {
+    window.__pace = { t: [], long: 0 };
+    try { new PerformanceObserver((l) => l.getEntries().forEach((e) => (window.__pace.long += e.duration))).observe({ type: 'longtask' }); } catch {}
+    const tick = (t) => { window.__pace.t.push(t); if (!window.__pace.stop) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
+  await page.mouse.move(VIEWPORTS[name].viewport.width / 2, VIEWPORTS[name].viewport.height / 2);
+  const wheelSteps = Math.ceil((b.end - b.start) / (0.05 * b.vh));
+  for (let i = 0; i < wheelSteps; i++) { await page.mouse.wheel(0, 0.05 * b.vh); await sleep(16); }
+  await sleep(500);
+  const pace = await page.evaluate(() => { window.__pace.stop = true; return window.__pace; });
+  const iv = pace.t.slice(1).map((t, i) => t - pace.t[i]);
+  res.pacing = { frames: iv.length, p50: r1(pct(iv, 0.5)), p95: r1(pct(iv, 0.95)), over50ms: iv.filter((x) => x > 50).length, longTaskMs: Math.round(pace.long) };
+  if (res.pacing.p95 > 50) res.warns.push(`slow frames while scrolling: p95 ${res.pacing.p95} ms`);
+
+  // Bytes after the full sweep
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await sleep(1500);
+  res.bytes = await page.evaluate(() => {
+    const out = { total: 0, video: 0, image: 0, script: 0, css: 0, font: 0, other: 0 };
+    const entries = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')];
+    for (const e of entries) {
+      const n = e.transferSize || e.encodedBodySize || 0;
+      const u = e.name.split('?')[0];
+      const t = /\.(mp4|webm|mov)$/.test(u) ? 'video' : /\.(webp|avif|jpe?g|png|gif|svg)$/.test(u) || e.initiatorType === 'img' ? 'image'
+        : /\.m?js$/.test(u) || e.initiatorType === 'script' ? 'script' : /\.css$/.test(u) ? 'css' : /\.(woff2?|ttf|otf)$/.test(u) ? 'font' : 'other';
+      out[t] += n; out.total += n;
+    }
+    return out;
+  });
+  res.errors = [...new Set(errors)];
+  if (res.errors.length) res.fails.push(`${res.errors.length} error(s) in the console or network`);
+  await ctx.close();
+
+  // Reduced motion
+  const rctx = await browser.newContext({ ...VIEWPORTS[name], reducedMotion: 'reduce' });
+  const rp = await rctx.newPage();
+  const rerr = [];
+  rp.on('pageerror', (e) => rerr.push(String(e.message).slice(0, 200)));
+  await rp.goto(url, { waitUntil: 'load' });
+  await sleep(1500);
+  const rs = await stepState(rp);
+  const rinfo = await rp.evaluate((sel) => {
+    const el = (sel && document.querySelector(sel)) || document.querySelector('.lj-root, [data-journey]');
+    return { textLen: el ? el.innerText.trim().length : null, height: document.documentElement.scrollHeight / innerHeight, videos: document.querySelectorAll('video').length };
+  }, opt.journey);
+  await rp.screenshot({ path: path.join(dir, 'reduced-top.jpg'), type: 'jpeg', quality: 70 });
+  res.reduced = { overflow: rs.overflow, ctaVisible: rs.ctaVisible, journeyTextChars: rinfo.textLen, pageHeightVh: r1(rinfo.height), videos: rinfo.videos, errors: rerr };
+  if (rs.overflow) res.fails.push('reduced motion: horizontal overflow');
+  if (opt.cta && !rs.ctaVisible) res.fails.push('reduced motion: CTA not visible in the first viewport');
+  if (rerr.length) res.fails.push('reduced motion: page errors');
+  if (rinfo.textLen === 0) res.warns.push('reduced motion: the journey has no readable text');
+  await rctx.close();
+  return res;
+}
+
+function curveSvg(r, w = 640, h = 120) {
+  const d = r.sweep.diffs; if (!d.length) return '';
+  const max = Math.max(10, ...d);
+  const pts = d.map((v, i) => `${(i / Math.max(1, d.length - 1)) * w},${h - (v / max) * h}`).join(' ');
+  const pops = r.pops.map((p) => { const i = Math.round(p.atVh / r.sweep.stepVh); return `<circle cx="${(i / Math.max(1, d.length - 1)) * w}" cy="${h - (p.diff / max) * h}" r="4" fill="#c2410c"/>`; }).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Change between steps"><polyline fill="none" stroke="#1f1a14" stroke-width="1.5" points="${pts}"/>${pops}</svg>`;
+}
+
+function html(report) {
+  const row = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
+  const kb = (n) => `${Math.round(n / 1024)} KB`;
+  const sec = report.viewports.map((r) => `
+  <h2>${r.name}</h2>
+  <ul>${r.fails.map((f) => `<li class="fail">FAIL ${f}</li>`).join('')}${r.warns.map((f) => `<li class="warn">WARN ${f}</li>`).join('')}${r.notes.map((f) => `<li>${f}</li>`).join('')}</ul>
+  <table>${row('LCP', `${r.lcp} ms ${r.lcpEl}`)}${row('Bytes', `${kb(r.bytes.total)} (video ${kb(r.bytes.video)}, images ${kb(r.bytes.image)}, js ${kb(r.bytes.script)})`)}
+  ${row('Sweep', `${r.sweep.lengthVh} vh in ${r.sweep.steps} steps, median change ${r.sweep.medianDiff}%`)}
+  ${row('Pacing', `p50 ${r.pacing.p50} ms · p95 ${r.pacing.p95} ms · ${r.pacing.over50ms} frames > 50 ms · long tasks ${r.pacing.longTaskMs} ms`)}
+  ${row('Reverse', r.reverse.map((x) => `${x.atVh} vh: ${x.diff}%`).join(' · '))}
+  ${row('Still runs', r.stillRuns.map((x) => `${x.fromVh}–${x.toVh} vh`).join(' · ') || 'none')}
+  ${row('Reduced motion', `height ${r.reduced.pageHeightVh} vh · videos ${r.reduced.videos} · journey text ${r.reduced.journeyTextChars} chars`)}</table>
+  <p>Change between consecutive steps (orange = jump):</p>${curveSvg(r)}
+  ${r.pops.map((p) => `<figure><div class="pair"><img src="${r.name}/pop-${p.n}-a.jpg" alt=""><img src="${r.name}/pop-${p.n}-b.jpg" alt=""></div><figcaption>Jump ${p.n} at ${p.atVh} vh: ${p.diff}% (around it ${p.localMedian}%)</figcaption></figure>`).join('')}
+  <div class="sheet">${r.sheet.map((s) => `<figure><img src="${s.file}" alt="" loading="lazy"><figcaption>${s.atVh} vh</figcaption></figure>`).join('')}</div>
+  ${r.errors.length ? `<pre>${r.errors.join('\n')}</pre>` : ''}`).join('');
+  return `<!doctype html><meta charset="utf-8"><title>Journey QA · ${report.label}</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;margin:32px;color:#1f1a14;background:#f7f4ee}table{border-collapse:collapse;margin:12px 0}th,td{text-align:left;padding:4px 12px 4px 0;vertical-align:top}th{color:#6b6254;font-weight:500}
+.fail{color:#b91c1c;font-weight:600}.warn{color:#b45309}.sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.sheet img,.pair img{width:100%;display:block}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:900px}figure{margin:8px 0}figcaption{font-size:12px;color:#6b6254}svg{background:#fff;border:1px solid #d6ccb8}</style>
+<h1>Journey QA · ${report.label}</h1><p>${report.url} · ${report.date} · step ${report.step} vh · settle ${report.settle} ms</p>${sec}`;
+}
+
+function compare(a, b) {
+  if (!a || !b) { console.error('usage: node journey-qa.mjs compare DIR_A DIR_B'); process.exit(2); }
+  const A = JSON.parse(fs.readFileSync(path.join(a, 'report.json'), 'utf8'));
+  const B = JSON.parse(fs.readFileSync(path.join(b, 'report.json'), 'utf8'));
+  const rel = path.relative(a, b) || '.';
+  const kb = (n) => `${Math.round(n / 1024)} KB`;
+  const metrics = [
+    ['FAIL', (r) => r.fails.length], ['WARN', (r) => r.warns.length], ['LCP (ms)', (r) => r.lcp], ['Bytes', (r) => kb(r.bytes.total)],
+    ['Video', (r) => kb(r.bytes.video)], ['Journey length (vh)', (r) => r.sweep.lengthVh], ['Median change per step (%)', (r) => r.sweep.medianDiff],
+    ['Jumps', (r) => r.pops.length], ['Still runs', (r) => r.stillRuns.length], ['Worst reverse diff (%)', (r) => Math.max(0, ...r.reverse.map((x) => x.diff))],
+    ['Pacing p95 (ms)', (r) => r.pacing.p95], ['Long tasks (ms)', (r) => r.pacing.longTaskMs],
+  ];
+  let out = `<!doctype html><meta charset="utf-8"><title>Journey QA · compare</title><style>body{font:15px/1.5 system-ui,sans-serif;margin:32px;color:#1f1a14;background:#f7f4ee}table{border-collapse:collapse}th,td{padding:4px 16px 4px 0;text-align:left}th{color:#6b6254;font-weight:500}svg{background:#fff;border:1px solid #d6ccb8}.g{display:grid;grid-template-columns:1fr 1fr;gap:24px}.g img{width:100%}</style><h1>A: ${A.label}<br>B: ${B.label}</h1>`;
+  for (const v of A.viewports) {
+    const w = B.viewports.find((x) => x.name === v.name); if (!w) continue;
+    out += `<h2>${v.name}</h2><table><tr><th></th><th>A</th><th>B</th></tr>${metrics.map(([k, f]) => `<tr><th>${k}</th><td>${f(v)}</td><td>${f(w)}</td></tr>`).join('')}</table>`;
+    out += `<div class="g"><div><p>A</p>${curveSvg(v, 480, 100)}</div><div><p>B</p>${curveSvg(w, 480, 100)}</div></div>`;
+    const n = Math.min(v.sheet.length, w.sheet.length);
+    out += `<div class="g">${Array.from({ length: n }, (_, i) => `<figure><img src="${v.sheet[i].file}"><figcaption>A ${v.sheet[i].atVh} vh</figcaption></figure><figure><img src="${rel}/${w.sheet[i].file}"><figcaption>B ${w.sheet[i].atVh} vh</figcaption></figure>`).join('')}</div>`;
+    console.log(`\n${v.name}`);
+    for (const [k, f] of metrics) console.log(`  ${k.padEnd(28)} A ${String(f(v)).padEnd(10)} B ${f(w)}`);
+  }
+  fs.writeFileSync(path.join(a, 'compare.html'), out);
+  console.log(`\nwrote ${path.join(a, 'compare.html')}`);
+}
+
+const browser = await chromium.launch();
+const diff = await differ(browser);
+fs.mkdirSync(opt.out, { recursive: true });
+const report = { label: opt.label, url, date: new Date().toISOString(), step: opt.step, settle: opt.settle, viewports: [] };
+for (const v of opt.only ? [opt.only] : ['desktop', 'mobile']) {
+  process.stdout.write(`${v}… `);
+  const r = await runViewport(browser, v, diff, opt.out);
+  report.viewports.push(r);
+  console.log(`${r.fails.length} fail, ${r.warns.length} warn, ${r.pops.length} jump(s)`);
+  for (const f of r.fails) console.log(`  FAIL ${f}`);
+  for (const f of r.warns) console.log(`  WARN ${f}`);
+}
+await browser.close();
+fs.writeFileSync(path.join(opt.out, 'report.json'), JSON.stringify(report, null, 2));
+fs.writeFileSync(path.join(opt.out, 'report.html'), html(report));
+console.log(`wrote ${path.join(opt.out, 'report.html')}`);
+process.exit(report.viewports.some((r) => r.fails.length) ? 1 : 0);

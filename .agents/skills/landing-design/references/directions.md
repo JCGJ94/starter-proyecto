@@ -98,6 +98,16 @@ Each entry answers: fits · tokens · type · layout grammar · motion personali
 - **Signature move:** a shader field whose motion speed or color responds to scroll position.
 - **Reject:** the shader behind every section, glass on everything, rainbow palettes, text directly over busy noise.
 
+## 10. Continuous Camera
+
+- **Fits:** places people visit and products with a physical world: restaurants, hotels, venues, wineries, real estate, museums, retail spaces, travel. Needs a journey (`journey.md`); without footage, pick another direction.
+- **Tokens:** sampled from the keyframes, not chosen from a palette. Canvas = the darkest large area of scene 1 (it shows between clips and behind the stage, so it must not flash); surface = the stage's dominant mid-tone; text = near-white over film, near-black on the canvas after the journey; accent = one hue that exists in every scene (a lamp, a sign, a uniform), used for CTA and active states only; per-scene `accent` only tints the chapter rail. Radius `2–6px`. Record each sample with its scene and pixel area.
+- **Type:** one display face with character (*Fraunces*, *Instrument Serif*, *Bricolage Grotesque*), set large and short (≤ 8 words per title); body *DM Sans* or *Inter*. Over film, weight ≥ 500 and size ≥ 18 px.
+- **Layout grammar:** the film is the page until the stage. Copy sits in one fixed zone across all scenes (lower third or one side column), never centered over the subject. Chrome is a progress line, a chapter rail and the header CTA, nothing else. After the journey, solid sections in the sampled canvas, editorial rhythm, and photography from the same places.
+- **Motion personality:** the camera is the only motion while it runs: no parallax, no reveals, no particles on top of the film. Copy fades in place. After the journey, motion drops to short reveals so the contrast is felt.
+- **Signature move:** the camera never cuts, and its last frame becomes the interface (route G): the visitor acts on the place they just walked into.
+- **Reject:** cuts or fades to black between scenes, a second accent colour, cards or boxes over the film, copy that moves with the camera, a stage whose still is not the real last frame, a journey longer than about 6 scenes, booking hidden until the end of the journey.
+
 ---
 
 ## Generic tells (reject in every direction)

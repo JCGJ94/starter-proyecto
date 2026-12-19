@@ -200,6 +200,11 @@ Plan the last scene as a stage: "…the camera settles high above [an empty tabl
 - `journey-chain.sh seams` reports every seam: **ok** (≥ 30 dB), **check by eye** (18–30), **likely a pop** (< 18; a connector deliberately rendered from the wrong frame measured 10.5 dB in testing). For anything not ok, open the side-by-side image: different props or framing → redo the handoff from the actual frame; only shimmer or softness → fine.
 - Scroll forward and **backward** across every seam on the page. A velocity reversal reads as a stutter in both directions.
 - Still and clip must not flash on swap: posters and stage come from the encoded clips with the colour rule in `media-pipeline.md` (route F, step 8).
+- **On the built page**, run `node scripts/journey-qa.mjs URL --cta SELECTOR` (desktop and mobile). It sweeps the journey in 0.1 vh steps and diffs consecutive screenshots. A step far above its neighbours is a visible jump, saved as a before/after pair. It also reports dead scroll, reverse mismatches, frame pacing, LCP, bytes, and the reduced-motion page.
+  - Expected jumps: the stage panel appearing, and copy swapping between scenes when the change is large. Anything else is a defect: a seam pop, a late image, or a poster flash.
+  - In the fixtures, every connector seam shows as a jump (about 12% against 1–2% around it): the fixture clips are test patterns, not frame-locked.
+  - To compare two builds, such as before and after a fix or two techniques, run it on both with the same `--step`, then `node scripts/journey-qa.mjs compare OUT_A OUT_B`.
+  - Headless pacing numbers are for comparing builds, not a device measurement.
 
 ## 8. Gotchas
 

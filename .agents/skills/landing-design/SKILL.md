@@ -27,6 +27,7 @@ Read only what the current step needs.
 | `references/learnings.md` | Always at step 1, and append at step 9. |
 | `references/journey.md` | The page is a continuous camera journey (routes F and G): intake, camera, prompts, pacing, seam QA. |
 | `assets/journey-engine.js`, `assets/journey-template.html` | Routes F and G. Copy them into the project; do not rewrite the engine. `assets/fixtures/` checks it without generation cost. |
+| `scripts/journey-qa.mjs` | Checking a built journey page in a browser: jumps, dead scroll, reverse, pacing, LCP, bytes, reduced motion. `compare` puts two builds side by side. |
 | `scripts/journey-chain.sh`, `adapters/` | Producing a journey's media: stills → chain → encodes → seams → config, through one generator adapter (`adapters/README.md`). `adapters/dryrun.sh` tests it at zero cost. |
 
 ## Roles
@@ -64,7 +65,7 @@ Hand-offs are the design spec (step 4 output) and the defect list (step 8 output
 | Only still images are available but motion is wanted | Use the image-to-video or image-motion routes in `media-pipeline.md`. Video is never a prerequisite. |
 | No video generator is available | Use code-driven motion on the still (layered parallax, depth-map displacement, masked reveals) or ship a static hero. |
 | An asset comes from social media, a gallery, or a paid library | Inspiration only until rights are verified for this use; see `sources.md`. |
-| The page should feel like one continuous journey through places | Use the chained flight (route F) and, if the visitor must act at the end, the video-to-interaction stage (route G) built with `references/journey.md`, `scripts/journey-chain.sh`, and `assets/journey-engine.js`. |
+| The page should feel like one continuous journey through places | Use direction 10 (Continuous Camera), the "Journey pages" recipes in `sections.md`, the chained flight (route F) and, if the visitor must act at the end, the video-to-interaction stage (route G) built with `references/journey.md`, `scripts/journey-chain.sh`, and `assets/journey-engine.js`. |
 | Interactive 3D is requested | Choose explicitly: pre-rendered video, WebGL/canvas, or static. Generated video with "depth" is not interactive 3D. |
 | Two sections look alike | Redesign or delete one before building further. |
 | Text is hard to read over media | Fix placement, type, contrast, or a documented subtle gradient; do not add boxes or chrome. |
@@ -103,7 +104,7 @@ Deliver: the design spec, the page code (or the plan if code was not requested),
 - **Structure:** each section has a distinct composition and purpose; no accidental duplicates or overly tall sections.
 - **Responsive:** desktop, tablet, mobile portrait, and landscape; crop-safe media focal areas; no horizontal overflow; touch targets at least 44 px.
 - **Accessibility:** semantic landmarks and heading order, visible focus, keyboard traversal, 200% zoom, text contrast over every media state, alt text, decorative media `aria-hidden`, content never available only through animation.
-- **Motion:** `prefers-reduced-motion` removes nonessential motion; pinned scenes never trap scroll or focus; scrubbing works forward and in reverse.
+- **Motion:** `prefers-reduced-motion` removes nonessential motion; pinned scenes never trap scroll or focus; scrubbing works forward and in reverse. Journeys: `scripts/journey-qa.mjs` reports no unexplained jump.
 - **Performance:** poster-first media, lazy loading near the viewport, shaders pause off screen, no layout shift from media or fonts, compressed media within budget.
 - **Failure states:** media error, no WebGL, slow network, and blocked autoplay each leave a usable page.
 - **Rights:** every asset, font, and borrowed component has a recorded source and license.
