@@ -120,21 +120,19 @@ function frame() {
 
 ## Route F: chained flight (continuous journey through scenes)
 
-Technique learned from the MIT-licensed `scroll-world` skill (github.com/oso95/scroll-world): the camera enters each scene and flows to the next one without a visible cut.
+The camera enters each scene and flows to the next one without a visible cut. Technique from the MIT-licensed `scroll-world` skill (github.com/oso95/scroll-world). **Full production guide: `journey.md`** (intake, camera architectures, prompts, pacing, seam QA, gotchas). The essentials:
 
-1. **Scene stills:** one image per scene in one consistent style (same lighting, palette, lens, and camera height). Re-generate any still that breaks cohesion before continuing.
-2. **Scene clips:** one image-to-video clip per scene, starting from its still.
-3. **Seam rule:** a connector clip between scene *i* and scene *i+1* uses as start frame the **last frame of clip i** and as end frame the **first frame of clip i+1**, both extracted from the **rendered videos**, never from the stills. Only models that accept both start and end frames can hold a seam; a reference-image-only model cannot.
-4. **Camera grammar:** choose one per page: a continuous forward take (walkthroughs, interiors, realistic places) or dive-in plus aerial connectors (miniature or diorama worlds).
-5. **Previz first:** render the whole chain once at low resolution to validate the journey and seams, then render the final quality. State the number of generations and the estimated cost before spending.
-6. **Encoding for scrubbing:** desktop around 1080p with a keyframe every ~8 frames; mobile around 720p with a keyframe every ~4 frames (a phone decodes from the nearest keyframe on every seek). Never upscale beyond the native output. No audio, `faststart`.
-7. **Mobile:** render a native 9:16 chain composed for phones when budget allows; a center crop of the 16:9 film is a stopgap that must be stated.
-8. **Engine:** copy `assets/journey-engine.js` (and start from `assets/journey-template.html`); do not rewrite it per project. It loads clips as Blobs, coalesces seeks, primes iOS video, ignores URL-bar resizes, crossfades seams, runs as a sticky chapter so the page continues after it, renders stacked sections under reduced motion, and implements route G (`stage`). Fixes found in a project go back into the engine, not only into the project. Keep `assets/LICENSE-scroll-world.txt` next to it.
-   - **Frames for posters, connectors, and the stage** come from the encoded clips, with two rules:
-     - *Last frame:* decode the end and keep overwriting, `ffmpeg -sseof -0.3 -i clip.mp4 -update 1 last.png`. `-sseof -x -frames:v 1` returns the first frame after the seek point, which is not the last one.
-     - *Colour:* convert with the clip's own matrix, for BT.709 `-vf scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24`, and tag the encodes (`-colorspace bt709 …`). Otherwise the still is a few levels off and the swap between still and video flashes.
-   - **Check the engine** without generation cost: `bash assets/fixtures/make-fixtures.sh && node assets/fixtures/engine-check.mjs` (needs ffmpeg, python3, and Playwright).
-9. **Seam QA:** judge composition continuity at each seam (position, scale, lighting), not a raw similarity score. Scroll forward and backward across every seam.
+1. **Cohesive stills:** one per scene, one byte-identical style preamble, one stills source.
+2. **Frame-locked chain:** every clip starts on the previous clip's **actual** last frame; architecture B connectors also end on the next clip's actual first frame. Models with reference-only inputs cannot hold a seam.
+3. **Camera:** a continuous forward take for grounded places (A), dives plus aerial connectors for miniature worlds (B). The camera never reverses across a seam.
+4. **Previz, then final**, on the same model, after stating the number of generations and their cost.
+5. **Encodes:** desktop native resolution, GOP 8; mobile 720 wide, GOP 4; no audio; faststart; BT.709 tags. Mobile is a native 9:16 chain; a centre crop is a stopgap that must be stated.
+6. **Pipeline and adapters:** `scripts/journey-chain.sh` runs stills → chain → encodes → seams → config through a generator adapter in `adapters/`. `adapters/dryrun.sh` runs it end to end at zero cost.
+7. **Engine:** copy `assets/journey-engine.js` (and start from `assets/journey-template.html`); do not rewrite it per project. It loads clips as Blobs, coalesces seeks, primes iOS video, ignores URL-bar resizes, crossfades seams, runs as a sticky chapter so the page continues after it, renders stacked sections under reduced motion, and implements route G (`stage`). Fixes found in a project go back into the engine, not only into the project. Keep `assets/LICENSE-scroll-world.txt` next to it. Check it without generation cost: `bash assets/fixtures/make-fixtures.sh && node assets/fixtures/engine-check.mjs` (needs ffmpeg, python3, and Playwright).
+8. **Frames for posters, connectors, and the stage** come from the clips themselves, with two rules (the pipeline applies both):
+   - *Last frame:* decode the end and keep overwriting, `ffmpeg -sseof -0.3 -i clip.mp4 -update 1 last.png`. `-sseof -x -frames:v 1` returns the first frame after the seek point, which is not the last one.
+   - *Colour:* convert with the clip's own matrix, for BT.709 `-vf scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24`, and tag the encodes (`-colorspace bt709 …`). Otherwise the still is a few levels off and the swap between still and video flashes.
+9. **Seam QA:** `journey-chain.sh seams`, then judge by composition and scroll forward and backward across every seam (`journey.md`, section 7).
 
 ## Route G: video to interaction (the journey ends on an interactive stage)
 

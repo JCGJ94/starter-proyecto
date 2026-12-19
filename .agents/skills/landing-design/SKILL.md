@@ -25,7 +25,9 @@ Read only what the current step needs.
 | `references/media-pipeline.md` | Any hero image, video, image-to-video, or scroll-controlled media. |
 | `references/sources.md` | Before taking code, prompts, fonts, or assets from an outside library. |
 | `references/learnings.md` | Always at step 1, and append at step 9. |
+| `references/journey.md` | The page is a continuous camera journey (routes F and G): intake, camera, prompts, pacing, seam QA. |
 | `assets/journey-engine.js`, `assets/journey-template.html` | Routes F and G. Copy them into the project; do not rewrite the engine. `assets/fixtures/` checks it without generation cost. |
+| `scripts/journey-chain.sh`, `adapters/` | Producing a journey's media: stills → chain → encodes → seams → config, through one generator adapter (`adapters/README.md`). `adapters/dryrun.sh` tests it at zero cost. |
 
 ## Roles
 
@@ -62,7 +64,7 @@ Hand-offs are the design spec (step 4 output) and the defect list (step 8 output
 | Only still images are available but motion is wanted | Use the image-to-video or image-motion routes in `media-pipeline.md`. Video is never a prerequisite. |
 | No video generator is available | Use code-driven motion on the still (layered parallax, depth-map displacement, masked reveals) or ship a static hero. |
 | An asset comes from social media, a gallery, or a paid library | Inspiration only until rights are verified for this use; see `sources.md`. |
-| The page should feel like one continuous journey through places | Use the chained flight (route F) and, if the visitor must act at the end, the video-to-interaction stage (route G) in `media-pipeline.md`, built on `assets/journey-engine.js`. |
+| The page should feel like one continuous journey through places | Use the chained flight (route F) and, if the visitor must act at the end, the video-to-interaction stage (route G) built with `references/journey.md`, `scripts/journey-chain.sh`, and `assets/journey-engine.js`. |
 | Interactive 3D is requested | Choose explicitly: pre-rendered video, WebGL/canvas, or static. Generated video with "depth" is not interactive 3D. |
 | Two sections look alike | Redesign or delete one before building further. |
 | Text is hard to read over media | Fix placement, type, contrast, or a documented subtle gradient; do not add boxes or chrome. |
@@ -80,7 +82,8 @@ Direction: <name from directions.md>  — why: <one line>
 Adjustments to direction tokens (and the evidence for each):
 Tokens: canvas, surface, text, muted, accent (role: CTA/active only unless stated), border, radius, spacing scale, type pair and scale
 Sections (in order): | section | recipe/variant | purpose | content source | media | motion |
-Hero media plan: mode (static / image-motion / image-to-video / scroll-scrub / shader / 3D), poster, fallback
+Hero media plan: mode (static / image-motion / image-to-video / scroll-scrub / journey / shader / 3D), poster, fallback
+Journey (if any): scenes, architecture (A / B / locked-iso), style preamble, ending (CTA or stage), mobile chain, adapter + tier, estimate approved by the user
 Motion budget: signature effect (max one), supporting effects, reduced-motion behavior
 CTA: primary label, secondary label, placements
 Performance budget: LCP target, max hero media size, JS budget for effects

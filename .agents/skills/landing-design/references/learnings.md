@@ -77,3 +77,15 @@ Keep this file short: promoted entries can be collapsed to one line each once th
   Rule: any layer that is invisible until a scroll position is `inert` from mount, not only after its first state change.
   Evidence: keyboard focus check in `engine-check.mjs` (3 invisible stops → 0).
   Status: fixed in assets/journey-engine.js
+
+- 2026-12-19 · journey pipeline · all
+  Defect: a fixed "≳ 30 dB" start-frame threshold failed a correctly frame-locked clip: the test image scored only 29.0 dB after a single H.264 round trip, so no video could pass.
+  Rule: judge frame lock against the codec baseline of the same image (LOCKED within 3 dB); judge seams in three bands (≥ 30 ok, 18–30 by eye, < 18 likely pop).
+  Evidence: `journey-chain.sh probe` with `adapters/dryrun.sh` (29.1 vs baseline 29.3 → LOCKED) and with an adapter that ignores the start frame (5.3 dB → NOT LOCKED); a connector rendered from the wrong frame measured 10.5 dB in `seams`.
+  Status: promoted to journey.md#3 and #7
+
+- 2026-12-19 · journey pipeline · all
+  Defect: ffmpeg could not decode the `.webp` it had just written ("image data not found"), so measurements on webp posters silently returned nothing; browsers decode them fine.
+  Rule: measure on PNG masters kept in the work directory; ship webp to the page.
+  Evidence: `journey-chain.sh seams`, stage comparison.
+  Status: fixed in scripts/journey-chain.sh
