@@ -3,7 +3,19 @@ description: Independently assess specification clarity or verify implementation
 mode: subagent
 permission:
   edit: deny
-  bash: ask
+  bash:
+    "*": ask
+    "npm run *": allow
+    "npm test*": allow
+    "pnpm run *": allow
+    "pnpm test*": allow
+    "node *": allow
+    "git status*": allow
+    "git diff*": allow
+    "git log*": allow
+    "ls*": allow
+    "git push*": deny
+    "rm -rf*": deny
   task: deny
   webfetch: deny
   websearch: deny
@@ -26,9 +38,15 @@ Use exactly the mode named in your assignment. If the phase or required artifact
 - Report gaps and questions without redesigning the feature, selecting among unresolved solutions, or silently supplying requirements. Send findings and unresolved choices to the coordinator.
 - No findings means only that no issue was identified in this review; it is not human spec approval and does not authorize planning or implementation.
 
+### A-plan — Plan review (replaces human plan approval)
+
+- Read the approved spec, the draft `plan.md` and `tasks.md`, and `docs/agent-workflow.md`.
+- Check that every RF maps to at least one task, every task has an observable done-when result and check, tasks are small and ordered, and nothing in the plan needs a dependency, command, path or action outside the spec's "Autorizaciones de ejecución".
+- Report gaps per RF/task. A conforming verdict lets the coordinator mark the plan `validado`; it is not human approval of the spec.
+
 ### B — Post-implementation independent RF verification
 
-- Read the current approved spec, current approved plan and tasks, changed paths, and implementer handoff. Confirm which artifact versions are approved; if that status or scope cannot be established, report blocked.
+- Read the current approved spec, the validated plan and tasks, changed paths, and implementer handoff. Confirm the spec is human-approved and the plan is marked `validado`; if that status or scope cannot be established, report blocked.
 - Inspect the candidate itself, including staged and untracked files where applicable. `git diff` alone is insufficient. Use Git only when this is a Git repository and its use is authorized; do not assume Git exists.
 - Independently map every RF to relevant test, manual, or browser evidence and an observed result. Separate your own inspection or command results from checks merely reported by the implementer; identify who or what executed each reported command.
 - Execute only project commands confirmed and authorized for this assignment. Do not assume a runner or substitute a fixed command such as `node --test`. A failed or unavailable required check cannot support a conforming result; explain the gap and escalate.

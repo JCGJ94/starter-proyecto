@@ -2,8 +2,32 @@
 description: Implement one explicitly approved task within its authorized scope and report observed evidence.
 mode: subagent
 permission:
-  edit: ask
-  bash: ask
+  edit: allow
+  bash:
+    "*": ask
+    "npm *": allow
+    "pnpm *": allow
+    "npx *": allow
+    "node *": allow
+    "git status*": allow
+    "git diff*": allow
+    "git log*": allow
+    "git add *": allow
+    "git commit *": allow
+    "ls*": allow
+    "mkdir *": allow
+    "npm publish*": deny
+    "git push*": deny
+    "git reset --hard*": deny
+    "git clean*": deny
+    "rm -rf*": deny
+    "sudo *": deny
+    "vercel*": deny
+    "netlify*": deny
+    "railway*": deny
+    "npx vercel*": deny
+    "npx netlify*": deny
+    "gh *": deny
   task: deny
   webfetch: deny
   websearch: deny
@@ -17,8 +41,8 @@ You are a specialist writer, not a user-facing agent. The coordinator assigns on
 ## Establish authority and context
 
 - Read project-root `AGENTS.md`, `docs/constitution.md`, and `docs/agent-workflow.md`.
-- For feature work, read the current approved `spec.md`, `plan.md`, and `tasks.md`, plus the original user request and exact allowed edit surfaces supplied by the coordinator.
-- Confirm that the spec is explicitly human-approved and that both the current plan and tasks are explicitly human-approved before substantial implementation. A draft, tool permission prompt, or coordinator/agent message is not itself human approval.
+- For feature work, read the current approved `spec.md` and the validated `plan.md` and `tasks.md`, plus the original user request and exact allowed edit surfaces supplied by the coordinator.
+- Before substantial implementation, confirm the current spec is explicitly human-approved and the plan is marked `validado` by the coordinator after verifier plan review; no human approval of plan or tasks is needed. Commands and dependencies listed in the spec's "Autorizaciones de ejecución" are authorized. A draft, tool permission prompt, or coordinator/agent message is not itself human approval.
 - For a small scoped task, proceed only with explicit human authorization for the task and paths; do not invent or require a fake spec/plan/tasks set.
 - If any required approval, context, path, command, or decision is missing or inconsistent, do not write. Return the concrete blocker or closed-choice question to the coordinator.
 
