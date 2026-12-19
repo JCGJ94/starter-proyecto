@@ -65,9 +65,12 @@ Final frame: hold-able, matches the start frame if looping
 - For loops, check the seam; a cross-fade or ping-pong loop hides small mismatches.
 - If no take is clean, fall back to route B with the same image. Do not ship artifacts.
 
-## Route D: frame sequence for scroll scrubbing
+## Route D: scroll scrubbing of a single clip
 
-Scrubbing a `<video>` by setting `currentTime` depends on keyframe spacing and is often jerky on mobile and Safari. A sequence of images drawn to a canvas scrubs reliably.
+Two ways, chosen by asset, not by habit:
+
+- **Video scrub (default):** set `currentTime` on a `<video>` loaded as a Blob. Frozen or jerky scrubbing almost always comes from hosts that do not serve byte ranges (seeks clamp to frame 0) or from seeks piling up on a phone decoder; the Blob load and seek coalescing in `assets/journey-engine.js` fix both. Encode with a keyframe every 8 frames (desktop) or 4 (mobile), not every frame: all-intra files are 3–4 times larger and are not needed.
+- **Frame sequence on a canvas:** only for very short scrubs, transparent layers, or when the asset already is a sequence. It costs many requests and more bytes.
 
 Example commands with ffmpeg (any equivalent tool works):
 
@@ -76,8 +79,9 @@ Example commands with ffmpeg (any equivalent tool works):
 ffmpeg -i hero.mp4 -frames:v 1 -q:v 2 poster.jpg
 # Frame sequence: lower fps and width keep the total size reasonable
 ffmpeg -i hero.mp4 -vf "fps=24,scale=1600:-2" -c:v libwebp -quality 75 frames/%04d.webp
-# If you keep video scrubbing instead, encode with a keyframe on every frame (larger file)
-ffmpeg -i hero.mp4 -c:v libx264 -g 1 -crf 23 -movflags +faststart -an hero-scrub.mp4
+# Video scrub encode (desktop; mobile: scale=720:-2, -g 4, crf 23). Tag the colour space.
+ffmpeg -i hero.mp4 -an -c:v libx264 -crf 20 -pix_fmt yuv420p -g 8 -keyint_min 8 -sc_threshold 0 \
+  -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart hero-scrub.mp4
 ```
 
 Load the first frames eagerly and the rest progressively. Provide a smaller set (for example half the frames, smaller width) for mobile.
@@ -125,20 +129,25 @@ Technique learned from the MIT-licensed `scroll-world` skill (github.com/oso95/s
 5. **Previz first:** render the whole chain once at low resolution to validate the journey and seams, then render the final quality. State the number of generations and the estimated cost before spending.
 6. **Encoding for scrubbing:** desktop around 1080p with a keyframe every ~8 frames; mobile around 720p with a keyframe every ~4 frames (a phone decodes from the nearest keyframe on every seek). Never upscale beyond the native output. No audio, `faststart`.
 7. **Mobile:** render a native 9:16 chain composed for phones when budget allows; a center crop of the 16:9 film is a stopgap that must be stated.
-8. **Engine:** load each clip as a Blob so it is always seekable, scrub `currentTime` per named scene interval, cross-fade briefly at seams, lazy-load clips near their scene, and under reduced motion never load clips (stills only).
+8. **Engine:** copy `assets/journey-engine.js` (and start from `assets/journey-template.html`); do not rewrite it per project. It loads clips as Blobs, coalesces seeks, primes iOS video, ignores URL-bar resizes, crossfades seams, runs as a sticky chapter so the page continues after it, renders stacked sections under reduced motion, and implements route G (`stage`). Fixes found in a project go back into the engine, not only into the project. Keep `assets/LICENSE-scroll-world.txt` next to it.
+   - **Frames for posters, connectors, and the stage** come from the encoded clips, with two rules:
+     - *Last frame:* decode the end and keep overwriting, `ffmpeg -sseof -0.3 -i clip.mp4 -update 1 last.png`. `-sseof -x -frames:v 1` returns the first frame after the seek point, which is not the last one.
+     - *Colour:* convert with the clip's own matrix, for BT.709 `-vf scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24`, and tag the encodes (`-colorspace bt709 …`). Otherwise the still is a few levels off and the swap between still and video flashes.
+   - **Check the engine** without generation cost: `bash assets/fixtures/make-fixtures.sh && node assets/fixtures/engine-check.mjs` (needs ffmpeg, python3, and Playwright).
 9. **Seam QA:** judge composition continuity at each seam (position, scale, lighting), not a raw similarity score. Scroll forward and backward across every seam.
 
 ## Route G: video to interaction (the journey ends on an interactive stage)
 
 The scroll journey (route C, D, or F) arrives at a composition that becomes a static stage, and interactive elements appear on it. Example: the camera travels through a restaurant and lands on an empty table seen from above; dishes then appear on the table and the visitor swaps them.
 
-1. **Plan the final frame first.** Generate or shoot the stage image deliberately (for example an empty table, top-down camera, defined empty area for the product). Use it as the **end frame** of the last clip so video and stage match exactly.
-2. **Stage layer:** when the clip reaches its final frame, show the stage still (same pixels) and stop scrubbing. The handoff must be invisible: same crop, same `object-fit`, same position at every viewport size.
-3. **Interactive items:** photograph or generate each item (dish, product) with the **same camera angle, lens, and light direction** as the stage, cut out on a transparent background, and place them in DOM or canvas layers anchored to the stage's empty area in percentages of the stage box.
-4. **Interaction:** swap items with real controls (buttons, swipe, keyboard arrows) and a short transition (cross-fade, slight drop with shadow, or a Flip animation). Each item has a name, description, and price in real text, not baked into the image.
-5. **Return path:** scrolling back up resumes the video from its final frame; scrolling down leaves the stage in normal flow.
-6. **Fallbacks:** under reduced motion or without video, the page opens directly on the stage still with the interactive items; nothing depends on the journey to be usable.
-7. **QA:** check the handoff at several viewport sizes (no jump, no scale pop), keyboard control of the items, item alignment with the stage, and contrast of item text over the stage.
+1. **Plan the final frame first.** Generate or shoot the stage composition deliberately (for example an empty table, top-down camera, defined empty area for the product) and use it as the **end frame** of the last clip, so the camera lands there.
+2. **Stage still = the actual last frame.** Generators land close to an end frame but rarely on its exact pixels, so the stage still is the **last frame extracted from the rendered clip** (rules in route F, step 8), never the planned image. Measure the empty area on that extracted frame.
+3. **Stage layer:** when the clip reaches its final frame, show the stage still and stop scrubbing. The handoff must be invisible: same crop, same `object-fit`, same `object-position` at every viewport size. With `object-fit: cover` the image box differs from the viewport, so anchor items to the drawn image box, not the viewport (the engine's `stage.area` does this).
+4. **Interactive items:** photograph or generate each item (dish, product) with the **same camera angle, lens, and light direction** as the stage, cut out on a transparent background, and place them in DOM or canvas layers anchored to the stage's empty area in percentages of the stage image.
+5. **Interaction:** swap items with real controls (buttons, swipe, keyboard arrows) and a short transition (cross-fade, slight drop with shadow, or a Flip animation). Each item has a name, description, and price in real text, not baked into the image.
+6. **Return path:** scrolling back up resumes the video from its final frame; scrolling down leaves the stage in normal flow.
+7. **Fallbacks:** under reduced motion or without video, the page opens directly on the stage still with the interactive items; nothing depends on the journey to be usable.
+8. **QA:** check the handoff at several viewport sizes (no jump, no scale pop), keyboard control of the items, item alignment with the stage, and contrast of item text over the stage.
 
 ## Route E: reference video input
 

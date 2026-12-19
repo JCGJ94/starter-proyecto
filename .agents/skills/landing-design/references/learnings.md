@@ -59,3 +59,21 @@ Keep this file short: promoted entries can be collapsed to one line each once th
   Status: promoted to media-pipeline.md#route-g, motion.md#continuous-journey
 
 ## Entries
+
+- 2026-12-19 · journey engine (routes F and G) · all
+  Defect: a stage still extracted with `ffmpeg -sseof -0.1 … -frames:v 1` was frame 94 of 96, not the last frame; the video-to-stage handoff jumped (mean RGB diff 10.7 of 255).
+  Rule: extract a last frame with `-sseof -0.3 -i clip.mp4 -update 1 out.png` (decode to the end, keep overwriting).
+  Evidence: `assets/fixtures/engine-check.mjs`, stage handoff check at 1280×800, before and after the fix.
+  Status: promoted to media-pipeline.md#route-f step 8
+
+- 2026-12-19 · journey engine (routes F and G) · all
+  Defect: with the correct frame, the handoff still differed in colour (green channel off by ~20 levels): the untagged H.264 clip and the extracted still were converted with different YUV matrices.
+  Rule: tag encodes as BT.709 and convert extracted frames with `scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24`; applies to posters too.
+  Evidence: same check; mean RGB diff fell to 1.5–2.2 at three viewport sizes.
+  Status: promoted to media-pipeline.md#route-f step 8
+
+- 2026-12-19 · journey engine (route G) · all
+  Defect: the hidden stage's buttons were reachable by keyboard before the stage appeared.
+  Rule: any layer that is invisible until a scroll position is `inert` from mount, not only after its first state change.
+  Evidence: keyboard focus check in `engine-check.mjs` (3 invisible stops → 0).
+  Status: fixed in assets/journey-engine.js

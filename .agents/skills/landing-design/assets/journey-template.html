@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>BRAND — one-line promise</title>
+  <meta name="description" content="Replace with the page's concrete claim." />
+  <!--
+    landing-design · journey template (routes F + G)
+    1. Replace the tokens below with the ones from the design spec (directions.md).
+    2. Replace every media path. As shipped, paths point to fixtures/out/ so the
+       template works right after `bash fixtures/make-fixtures.sh`.
+    3. Serve over http (fetch does not work from file://), e.g.:
+         python3 -m http.server 8000   →   http://localhost:8000/journey-template.html
+    Self-host fonts in production (see sources.md); the stacks below fall back safely.
+  -->
+  <link rel="preload" as="image" href="fixtures/out/scene-1.webp" />
+  <style>
+    :root {
+      /* Design-spec tokens (example: Warm Editorial). The engine reads --lj-*. */
+      --lj-canvas: #f5f0e6;
+      --lj-surface: #ebe3d3;
+      --lj-text: #1f1a14;
+      --lj-muted: #6b6254;
+      --lj-accent: #c2410c;      /* CTA / active only */
+      --lj-on-accent: #ffffff;
+      --lj-border: #d6ccb8;
+      --lj-radius: 4px;
+      --lj-font-display: "Fraunces", Georgia, "Times New Roman", serif;
+      --lj-font-body: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    /* clip, never hidden: overflow:hidden on an ancestor breaks the sticky journey */
+    html, body { margin: 0; overflow-x: clip; }
+    body { background: var(--lj-canvas); color: var(--lj-text); font-family: var(--lj-font-body); }
+
+    .skip { position: absolute; left: 12px; top: -60px; z-index: 100; padding: 10px 16px;
+      background: var(--lj-text); color: var(--lj-canvas); border-radius: var(--lj-radius); }
+    .skip:focus { top: 12px; }
+
+    .site-header { position: fixed; inset: 0 0 auto 0; z-index: 50; display: flex; align-items: center;
+      justify-content: space-between; gap: 16px; padding: clamp(14px, 2.4vw, 24px) clamp(20px, 5vw, 72px); }
+    .brand { font-family: var(--lj-font-display); font-weight: 700; font-size: 1.2rem; color: var(--lj-text); text-decoration: none; }
+    .header-cta { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: var(--lj-radius);
+      background: var(--lj-accent); color: var(--lj-on-accent); font-weight: 600; text-decoration: none; }
+
+    /* Reduced motion renders the journey stacked: keep it clear of the fixed header. */
+    .lj-root--stacked { padding-top: 72px; }
+    .after { padding: clamp(72px, 14vh, 160px) clamp(20px, 5vw, 72px); max-width: 1100px; margin: 0 auto; }
+    .after h2 { font-family: var(--lj-font-display); font-size: clamp(2rem, 4vw, 3rem); margin: 0 0 16px; }
+    .after p { max-width: 60ch; line-height: 1.6; }
+    footer { padding: 40px clamp(20px, 5vw, 72px); border-top: 1px solid var(--lj-border); color: var(--lj-muted); }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#after-journey">Skip the journey</a>
+
+  <header class="site-header">
+    <a class="brand" href="#top">BRAND</a>
+    <a class="header-cta" href="#book">Book a table</a>
+  </header>
+
+  <main id="top">
+    <!-- The journey is one chapter of the page. Keep the content after it in normal flow. -->
+    <section id="journey" aria-label="A walk through BRAND"></section>
+
+    <section id="after-journey" class="after">
+      <h2>Content after the journey</h2>
+      <p>Pricing, testimonials, FAQ and the final CTA continue here in normal document flow
+         (see sections.md). The journey above never covers them.</p>
+    </section>
+
+    <section id="book" class="after">
+      <h2>Final CTA</h2>
+      <p>Repeat the primary action with the same label as the hero.</p>
+    </section>
+  </main>
+
+  <footer>© BRAND · Legal · Contact</footer>
+
+  <script src="journey-engine.js"></script>
+  <script>
+    const journey = mountJourney(document.getElementById('journey'), {
+      diveScroll: 1.3,
+      connScroll: 0.9,
+      crossfade: 0.08,
+      maxClipMB: 10,
+      labels: { hint: 'Scroll', route: 'Journey chapters', goTo: 'Go to', prev: 'Previous dish', next: 'Next dish', of: 'of' },
+      sections: [
+        {
+          id: 'garden', label: 'The garden', accent: '#5f7d3a',
+          still: 'fixtures/out/scene-1.webp', stillMobile: 'fixtures/out/scene-1-m.webp',
+          clip: 'fixtures/out/vid/scene-1.mp4', clipMobile: 'fixtures/out/vid/scene-1-m.mp4',
+          alt: 'Vegetable garden at dawn',
+          scroll: 1.6, linger: 0.4,
+          eyebrow: 'Zero kilometres', title: 'It starts at six in the morning.',
+          body: 'We pick what we cook that same day.', tags: ['3 growers', '12 km'],
+        },
+        {
+          id: 'kitchen', label: 'The kitchen', accent: '#b5483a',
+          still: 'fixtures/out/scene-2.webp', stillMobile: 'fixtures/out/scene-2-m.webp',
+          clip: 'fixtures/out/vid/scene-2.mp4', clipMobile: 'fixtures/out/vid/scene-2-m.mp4',
+          alt: 'Open kitchen with a wood-fired grill',
+          eyebrow: 'Fire and patience', title: 'Oak embers, nothing else.',
+          body: 'Every dish passes over the grill.', tags: ['Holm oak', 'No gas'],
+        },
+        {
+          id: 'table', label: 'Your table', accent: '#c2410c',
+          still: 'fixtures/out/scene-3.webp', stillMobile: 'fixtures/out/scene-3-m.webp',
+          clip: 'fixtures/out/vid/scene-3.mp4', clipMobile: 'fixtures/out/vid/scene-3-m.mp4',
+          alt: 'Empty table seen from above',
+          scroll: 1.5,
+          eyebrow: 'Your table', title: 'Choose what lands on it.',
+          body: 'Swap the dishes below, then book.',
+          cta: { primary: { label: 'Book a table', href: '#book' } },
+        },
+      ],
+      // length = sections - 1; null = crossfade the two scenes directly
+      connectors:       ['fixtures/out/vid/conn-1.mp4',   'fixtures/out/vid/conn-2.mp4'],
+      connectorsMobile: ['fixtures/out/vid/conn-1-m.mp4', 'fixtures/out/vid/conn-2-m.mp4'],
+      // Route G: stage.still MUST be the actual last frame of the last clip.
+      stage: {
+        still: 'fixtures/out/stage.webp', stillMobile: 'fixtures/out/stage-m.webp',
+        alt: 'The table, ready for a dish',
+        title: 'Tonight’s grill',
+        scroll: 1,
+        area: { x: 36, y: 36, w: 28, h: 46 },
+        areaMobile: { x: 20, y: 24, w: 60, h: 30 },
+        transition: 'drop',
+        items: [
+          { id: 'a', name: 'Grilled octopus', description: 'Paprika, potato, olive oil.', price: '€18', image: 'fixtures/out/items/a.png' },
+          { id: 'b', name: 'Garden vegetables', description: 'Ember-roasted, romesco.', price: '€14', image: 'fixtures/out/items/b.png' },
+          { id: 'c', name: 'Aged beef chop', description: '45 days, sea salt.', price: '€32', image: 'fixtures/out/items/c.png' },
+        ],
+        cta: { primary: { label: 'Book a table', href: '#book' } },
+      },
+    });
+    // Example: analytics hooks
+    // journey.on('section', ({ id }) => track('journey_section', { id }));
+    // journey.on('item', ({ item }) => track('stage_item', { id: item.id }));
+  </script>
+</body>
+</html>
