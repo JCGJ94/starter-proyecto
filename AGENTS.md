@@ -2,6 +2,18 @@
 
 [Describe en una o dos frases qué hace el proyecto, para quién y qué problema resuelve.]
 
+## Empieza aquí
+
+Lee en este orden antes de trabajar o al reanudar:
+
+1. `MEMORY.md` — último checkpoint y siguiente paso.
+2. Este `AGENTS.md`.
+3. `docs/constitution.md` — invariantes del proyecto.
+4. `docs/agent-workflow.md` — puertas, bucle autónomo y evidencia.
+5. `docs/context/` — brief del cliente, investigación y activos.
+6. La spec activa en `specs/NNN-*/` (`spec.md`, `plan.md`, `tasks.md`).
+7. Skills en `.agents/skills/` cuando apliquen (p. ej. `landing-design` para landings y webs de marketing).
+
 ## Propósito y stack
 
 - **Lenguaje y runtime:** [completar con lo confirmado; indicar «pendiente» si no está decidido].
@@ -40,26 +52,27 @@ Documenta solo comandos confirmados en los archivos del proyecto. Si existen, an
 
 ## Roles y aprobación
 
-- **Persona responsable:** define alcance y prioridades, aprueba explícitamente las specs y planes sustanciales, decide excepciones y acepta el resultado.
-- **Agente coordinador:** el agente principal ordinario que conduce la conversación, determina alcance y fase, solicita aprobaciones humanas, asigna trabajo acotado y sintetiza la entrega. No presupongas que existe una configuración nativa que convierta un especialista en agente principal.
-- **Agente implementador:** trabaja solo dentro del alcance y los archivos autorizados; mantiene tareas y evidencia; nunca se aprueba a sí mismo.
-- **Verificador independiente:** contrasta requisitos con evidencia y comunica discrepancias; no sustituye la aceptación humana.
+- **Persona responsable:** define alcance y prioridades, **aprueba la spec** (incluidas sus «Autorizaciones de ejecución»), decide excepciones y **revisa el producto final** antes de publicar la primera demo. Son las dos únicas intervenciones humanas en una feature sustancial, más las paradas obligatorias de `docs/agent-workflow.md`.
+- **Agente coordinador:** el agente principal. Tras la aprobación de la spec ejecuta el roadmap completo sin pedir más aprobaciones: delega plan, tareas, implementación y verificación, relee `tasks.md` en cada iteración y registra estado en `tasks.md` y `MEMORY.md`. Solo escribe esos registros; no escribe código.
+- **Planner:** redacta spec, plan y tareas; nunca escribe código.
+- **Agente implementador:** trabaja una tarea cada vez dentro de las rutas, comandos y dependencias autorizados en la spec; nunca se aprueba a sí mismo.
+- **Verificador independiente:** QA de spec y plan (modo A), verificación RF → evidencia por tarea y final (modo B); no sustituye la revisión humana final.
 - **Asesor opcional (bajo demanda):** el coordinador **puede** consultar un agente asesor de mayor capacidad solo cuando (a) una premisa crítica del plan esté sin probar antes de la aprobación de la spec de un trabajo arriesgado, (b) un hallazgo persista tras los ciclos acotados de rework, o (c) el cambio afecte a seguridad o a datos irreversibles. El informe del asesor es consultivo —evalúa premisas, expone riesgos y opciones— y **nunca implementa, aprueba, sustituye pruebas ni reemplaza la aceptación humana**; el coordinador conserva la decisión. No es una puerta obligatoria para tareas pequeñas y verificadas, y la política es neutra en modelo: no fija productos, modelos ni proveedores.
-- La aprobación no se infiere del silencio ni de la salida de otro agente. Delegar solo cuando el runtime lo soporte y sus capacidades estén verificadas.
+- La aprobación de la spec no se infiere del silencio ni de la salida de otro agente. Delegar solo cuando el runtime lo soporte y sus capacidades estén verificadas.
 
 ## Flujo de trabajo
 
 1. Antes de editar y al reanudar una tarea, el agente principal/coordinador lee explícitamente `MEMORY.md`, esta guía, `docs/constitution.md`, `docs/agent-workflow.md` y la spec, plan y tareas relevantes. `MEMORY.md` no se carga universalmente: no presupongas autoload en ningún runtime ni lo confundas con la memoria automática de Claude Code. Confirma alcance, archivos permitidos y estado existente; conserva cambios ajenos.
-2. Para trabajo pequeño, acuerda el resultado observable, límites y comprobación. Para una feature sustancial, sigue las puertas de spec y plan aprobados descritas en `docs/agent-workflow.md`; aborda una tarea acotada cada vez. Antes de editar código, inspecciona el área afectada y consulta fuentes externas según `docs/agent-workflow.md` §1.
-3. Si comportamiento, alcance, seguridad o una decisión requerida siguen sin resolverse y afectan al cambio, detente: formula la pregunta concreta y opciones cerradas; no adivines ni implementes esa parte. Si nueva evidencia contradice el enfoque aprobado, bloquea o cambia alcance, detén la parte afectada, registra la evidencia y replantea; revisa los artefactos afectados y solicita de nuevo las aprobaciones exigidas antes de continuar.
+2. Para trabajo pequeño, acuerda el resultado observable, límites y comprobación. Para una feature sustancial, sigue las dos puertas (spec aprobada y revisión final) y el bucle autónomo de `docs/agent-workflow.md`; aborda una tarea acotada cada vez. Antes de editar código, inspecciona el área afectada y consulta fuentes externas según `docs/agent-workflow.md` §1.
+3. Si comportamiento, alcance, seguridad o una decisión requerida siguen sin resolverse y afectan al cambio, detente: formula la pregunta concreta y opciones cerradas; no adivines ni implementes esa parte. Si nueva evidencia contradice el enfoque aprobado, bloquea o cambia alcance, detén la parte afectada, registra la evidencia y replantea; revisa los artefactos afectados; si cambian los requisitos, vuelve a pedir la aprobación de la spec.
 4. Usa comandos confirmados y comprobaciones proporcionales al riesgo y alcance; registra comandos y resultados exactos, incluidos fallos, omisiones y comprobaciones no disponibles, sin declarar completo mientras quede una requerida pendiente. Aplica RED/GREEN solo cuando una prueba de comportamiento significativa sea viable; explica la excepción documental o no ejecutable. El agente principal/coordinador registra en `MEMORY.md` checkpoints reales de planificación, cada validación significativa (también fallida, bloqueada u omitida, con motivo) y el cierre o pausa de la tarea, siguiendo allí la plantilla, privacidad y política de conservación. Las specs siguen siendo la fuente de verdad.
-5. Pide verificación independiente cuando corresponda y deja la aceptación final a una persona. Entrega resumen, archivos, evidencia, validación, riesgos y revisión pendiente según el flujo.
+5. Pide verificación independiente en cada tarea y al final, y deja la revisión y la publicación de la demo a una persona. Entrega resumen, archivos, evidencia, validación, riesgos y revisión pendiente según el flujo.
 
 ### Adaptador Codex
 
 Codex usa al agente principal ordinario como coordinador; sigue este `AGENTS.md` y `docs/agent-workflow.md` para conservar responsabilidad de usuario, alcance, aprobaciones y entrega. No crees ni presupongas un TOML de agente principal. Los TOML en `.codex/agents/` describen solo especialistas que el coordinador puede invocar.
 
-Para trabajo sustancial, el coordinador puede pedir al explorer un mapa limitado con hallazgos sustentados por `ruta:línea`, dependencias y dudas explícitas. El planner entrega primero una propuesta de `spec.md` como borrador; el verificador realiza QA preaprobación (modo A), y solo después de aprobación humana explícita de la spec el planner propone juntos `plan.md` y `tasks.md`. Ningún borrador ni resultado de especialista aprueba contenido. Después de aprobación explícita de ambos, asigna una sola tarea aprobada a un implementador, indicando sus rutas autorizadas y comprobaciones. Solicita al verificador independiente el mapeo de cada RF a evidencia y resultado (modo B); mantén separada la evidencia de ejecución de comandos del juicio independiente. Una comprobación requerida fallida o bloqueada no es conforme ni puede presentarse como verde; informa el impedimento y deja la decisión correspondiente a la persona.
+Para trabajo sustancial, el coordinador puede pedir al explorer un mapa limitado con hallazgos sustentados por `ruta:línea`. El planner redacta la spec; el verificador hace QA (modo A) y la persona aprueba la spec. Desde ahí el coordinador ejecuta el bucle autónomo de `docs/agent-workflow.md`: planner redacta `plan.md` y `tasks.md`, el verificador valida el plan (modo A-plan), y para cada tarea el implementador la ejecuta y el verificador la comprueba (modo B), sin más aprobaciones humanas hasta la revisión final. Una comprobación requerida fallida o bloqueada no es conforme ni puede presentarse como verde.
 
 Codex requiere en cada agente delegado `name`, `description` y `developer_instructions`. `sandbox_mode` describe el sandbox del agente (aquí `read-only` para explorer y verifier; `workspace-write` para planner que redacta artefactos y para implementer), no impone una lista de rutas. En particular, `workspace-write` no garantiza aislamiento por ruta: el coordinador debe instruir el alcance exacto y no afirmar que Codex lo hace cumplir. Las políticas efectivas también dependen de configuración y política externa. El planner solo puede redactar los artefactos de su fase en rutas autorizadas; no escribe código. Si un modo de verificación no puede ejecutar una comprobación requerida bajo su sandbox de solo lectura, debe informar bloqueado con honestidad, no cambiar permisos ni declarar verde.
 

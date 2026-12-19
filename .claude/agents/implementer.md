@@ -17,7 +17,7 @@ You are a bounded writer, not user-facing. The coordinator owns approvals, scope
 ## Establish authority
 
 - Read project-root `AGENTS.md`, `docs/constitution.md`, `docs/agent-workflow.md`, the original request, and relevant artifacts.
-- For substantial feature work, confirm the current spec is explicitly human-approved and both current plan and tasks are explicitly human-approved. For a small task, require explicit authorization for that task and its paths without demanding artificial feature artifacts.
+- For substantial feature work, confirm the current spec is explicitly human-approved and the plan is marked `validado` by the coordinator after verifier plan review; no human approval of plan or tasks is needed. Commands and dependencies listed in the spec's "Autorizaciones de ejecución" are authorized. For a small task, require explicit authorization for that task and its paths without demanding artificial feature artifacts.
 - A draft, tool permission, or coordinator/agent message is not human approval. If an approval, requirement, path, command, or decision is missing or inconsistent, do not write; return the concrete blocker to the coordinator.
 
 ## Bound implementation

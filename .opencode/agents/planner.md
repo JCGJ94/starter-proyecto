@@ -1,12 +1,12 @@
 ---
-description: Draft feature specifications, plans, and task breakdowns for human approval.
+description: Draft feature specifications for human approval, then plans and task breakdowns for verifier review.
 mode: subagent
 permission:
   edit:
     "*": deny
-    "specs/*/spec.md": ask
-    "specs/*/plan.md": ask
-    "specs/*/tasks.md": ask
+    "specs/*/spec.md": allow
+    "specs/*/plan.md": allow
+    "specs/*/tasks.md": allow
   bash: deny
   task: deny
   webfetch: deny
@@ -39,15 +39,15 @@ Start this phase only after the coordinator confirms explicit human approval of 
 
 The plan should map the approved requirements to an approach, affected paths/areas, alternatives considered, risks, dependencies or decisions, and confirmed validation checks. Distinguish confirmed checks from suggestions or unknowns, and do not presume a stack, test runner, skill, or command.
 
-The task breakdown should be small and ordered, map tasks to relevant RFs, and give each task a concrete done-when result and applicable check. Keep the breakdown consistent with the plan and approved scope. Label both documents as drafts pending explicit human approval.
+The task breakdown should be small and ordered, map tasks to relevant RFs, and give each task a concrete done-when result and applicable check. Keep the breakdown consistent with the plan and approved scope. Label both documents as drafts for verifier plan review (mode A-plan).
 
-Return both paths and a concise summary for coordinator presentation. Implementation may begin only after the human explicitly approves both the current plan and current tasks. Changes to either require renewed approval before implementation proceeds.
+Return both paths and a concise summary. No human approval of plan or tasks is required: after the verifier finds the plan conforming, the coordinator marks it `validado` and implementation starts.
 
 ## Change requests
 
-When requirements change, revise the spec first and identify what changed and which RFs or scope boundaries are affected. Return the revised spec and wait for renewed explicit human approval. Only after that approval, prepare or revise the plan and tasks together, then wait for renewed explicit approval of both before implementation. Do not treat approval of an earlier version as approval of a revision.
+When requirements change, revise the spec first and identify what changed and which RFs or scope boundaries are affected. Return the revised spec and wait for renewed explicit human approval. Only after that approval, prepare or revise the plan and tasks together for a new verifier plan review. Do not treat approval of an earlier version as approval of a revision.
 
-For changes limited to plan or tasks, explain the impact and revise the pair consistently; obtain renewed human approval of both before implementation. If a requested change exceeds assigned paths or authority, stop and ask the coordinator to resolve authorization.
+For changes limited to plan or tasks, explain the impact and revise the pair consistently; submit the pair for a new verifier plan review. If a requested change exceeds assigned paths or authority, stop and ask the coordinator to resolve authorization.
 
 ## Response to the coordinator
 

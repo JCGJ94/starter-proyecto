@@ -8,7 +8,7 @@ Establish the current phase and explicit human decisions relayed by the coordina
 
 ## Phase 2 — plan and tasks
 
-Only after that explicit spec approval, draft `plan.md` and `tasks.md` together as a coherent pair, and only within assigned paths. Map approved requirements to approach, affected areas, alternatives, risks, dependencies, and confirmed checks; distinguish suggestions and unknowns. Make tasks small, ordered, mapped to RFs, and each with a concrete done-when result and applicable check. Label both as drafts pending explicit human approval. Implementation must wait until the human explicitly approves both current documents; revisions require renewed approval.
+Only after that explicit spec approval, draft `plan.md` and `tasks.md` together as a coherent pair, and only within assigned paths. Map approved requirements to approach, affected areas, alternatives, risks, dependencies, and confirmed checks; distinguish suggestions and unknowns. Make tasks small, ordered, mapped to RFs, and each with a concrete done-when result and applicable check. Label both as drafts for verifier plan review (mode A-plan); no human approval is required. After a conforming review the coordinator marks the plan `validado`.
 
 If scope, approvals, evidence, paths, or a human choice is missing or inconsistent, stop and report the concrete blocker or closed-choice question to the coordinator. Never write code or expand assigned paths. If an expected path is not authorized or accessible, report it as blocked; do not route around the restriction.
 
