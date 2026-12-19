@@ -1,23 +1,46 @@
-# Ejemplo ilustrativo — reemplazar o eliminar
+# Spec NNN — [nombre de la feature]
 
-> **Muestra didáctica, no requisito de producto.** Antes de usar el starter, sustituye este ejemplo por una necesidad real o elimina toda la carpeta. No presupone lenguaje, framework ni interfaz.
+> Plantilla. Copia esta carpeta a `specs/NNN-nombre/` y rellénala. Borra las indicaciones entre corchetes.
+
+**Estado:** borrador | aprobada — [fecha] por [persona]
+
+La aprobación de esta spec es la **única aprobación humana** antes de la revisión final del producto. Al aprobarla autorizas el roadmap completo y todo lo listado en «Autorizaciones de ejecución»; nada más (ver `docs/agent-workflow.md`).
 
 ## Necesidad
 
-Una persona necesita registrar un elemento con una etiqueta y consultar los elementos que ha registrado en esta sesión.
+[Quién lo necesita, qué problema resuelve y por qué ahora.]
 
 ## Alcance
 
-- Registrar una etiqueta no vacía.
-- Consultar las etiquetas registradas durante la sesión actual.
-
-## Requisitos funcionales y criterios de aceptación
-
-- **RF-1:** Al registrar una etiqueta no vacía, el sistema la incluye en la lista de la sesión. **Evidencia:** demostración o prueba apropiada confirma registro y consulta del mismo valor.
-- **RF-2:** Al intentar registrar una etiqueta vacía o compuesta solo por espacios, el sistema no la añade. **Evidencia:** comprobar el rechazo y que la lista permanece sin ese elemento.
-- **RF-3:** La consulta devuelve los elementos registrados en la sesión actual, sin afirmar persistencia entre sesiones. **Evidencia:** comprobar el conjunto devuelto tras registrar más de un elemento.
+- [Comportamiento incluido.]
 
 ## Fuera de alcance
 
-- Persistencia entre sesiones, usuarios, autenticación, interfaz gráfica, almacenamiento concreto y cualquier implementación tecnológica.
-- Este ejemplo no está aprobado para implementación ni representa una decisión de producto.
+- [Exclusiones deliberadas.]
+
+## Requisitos funcionales
+
+- **RF-1:** [comportamiento observable]. **Evidencia:** [prueba, inspección o demostración que lo confirma].
+- **RF-2:** [incluye casos negativos o límite cuando importen]. **Evidencia:** [...]
+
+## Criterios de demo
+
+Lo que la persona revisará en la puerta 2 antes de publicar la primera demo.
+
+- [Ej.: la home carga en móvil y escritorio sin errores de consola.]
+- [Ej.: el CTA principal lleva a reservar.]
+
+## Autorizaciones de ejecución
+
+Todo lo que no figure aquí obliga al coordinador a parar y preguntar.
+
+- **Stack:** [lenguaje, framework, versión].
+- **Dependencias permitidas:** [paquetes o «las que requiera el stack elegido, sin servicios de pago»].
+- **Comandos permitidos:** [p. ej. `npm install`, `npm run dev`, `npm run build`, `npm test`].
+- **Rutas editables:** [p. ej. todo el repo salvo `docs/context/` y `.env*`].
+- **Servicios externos:** [ninguno | APIs concretas sin coste].
+- **Prohibido sin preguntar:** deploy, publicación, push/PR/merge, datos reales, secretos, servicios de pago.
+
+## Riesgos y preguntas abiertas
+
+- [Pregunta con opciones cerradas; debe resolverse antes de aprobar.]

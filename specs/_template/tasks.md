@@ -1,36 +1,17 @@
-# Ejemplo ilustrativo — tareas y evidencia
+# Tareas NNN — [nombre de la feature]
 
-> **Muestra no ejecutable ni autorizada.** Reemplaza o elimina este archivo al personalizar el starter. No marques tareas como hechas hasta observar evidencia real.
+> El coordinador relee este archivo en cada iteración y toma la primera tarea no `verificada`. El estado vive aquí, no en la conversación.
 
-## Estado y aprobaciones
+Estados: `pendiente` → `en curso` → `implementada` → `verificada` | `bloqueada`.
 
-- Spec aprobada explícitamente por persona responsable: **no**.
-- Plan aprobado explícitamente por persona responsable: **no**.
-- Tareas aprobadas explícitamente por persona responsable: **no**.
-- Implementación autorizada: **no**.
-
-## Prerrequisitos antes de implementar
-
-- [ ] Confirmar límites de sesión y normalización; resolver preguntas abiertas en la spec y obtener su aprobación humana explícita.
-- [ ] Proponer el plan técnico adaptado al proyecto real y desglosarlo en tareas; obtener aprobación humana explícita tanto del plan actual como de las tareas actuales.
-
-## Implementación (solo después de la aprobación humana de la spec, del plan actual y de las tareas actuales; una tarea por vez)
-
-- [ ] Implementar RF-1 y registrar comprobación/evidencia.
-- [ ] Implementar RF-2 y registrar comprobación/evidencia.
-- [ ] Comprobar RF-3 y registrar comprobación/evidencia.
-- [ ] Solicitar verificación independiente de RF → evidencia y registrar discrepancias.
+| ID | RF | Tarea (resultado observable) | Comprobación | Estado | Evidencia / commit |
+|---|---|---|---|---|---|
+| T1 | RF-1 | [Qué existe al terminar] | [Comando o inspección] | pendiente | |
+| T2 | RF-2 | [...] | [...] | pendiente | |
+| TF | todos | Pase final: verificador modo B sobre todos los RF + build/preview | [Comandos] | pendiente | |
 
 ## Registro RF → evidencia
 
-| Requisito | Evidencia concreta | Resultado |
-|---|---|---|
-| RF-1 | Pendiente; no implementar el ejemplo sin aprobación explícita del plan y las tareas, y autorización de implementación | Sin verificar |
-| RF-2 | Pendiente; no implementar el ejemplo sin aprobación explícita del plan y las tareas, y autorización de implementación | Sin verificar |
-| RF-3 | Pendiente; no implementar el ejemplo sin aprobación explícita del plan y las tareas, y autorización de implementación | Sin verificar |
-
-## Validación y entrega
-
-- Comandos ejecutados: ninguno; el ejemplo no tiene stack ni runner.
-- Estado: ilustrativo; spec, plan y tareas sin aprobar, implementación no autorizada.
-- Rework/escalada: seguir el límite de dos ciclos definido en `docs/agent-workflow.md`.
+| RF | Evidencia | Resultado | Quién lo ejecutó |
+|---|---|---|---|
+| RF-1 | | sin verificar | |
