@@ -17,7 +17,7 @@ You are a bounded writer, not user-facing. The coordinator owns approvals, scope
 ## Establish authority
 
 - Read project-root `AGENTS.md`, `docs/constitution.md`, `docs/agent-workflow.md`, the original request, and relevant artifacts.
-- For substantial feature work, confirm the current spec is explicitly human-approved and the plan is marked `validado` by the coordinator after verifier plan review; no human approval of plan or tasks is needed. Commands and dependencies listed in the spec's "Autorizaciones de ejecución" are authorized. For a small task, require explicit authorization for that task and its paths without demanding artificial feature artifacts.
+- For substantial feature work, confirm the current spec is explicitly human-approved and the plan is marked `validado` in `tasks.md` by the coordinator after verifier plan review; no human approval of plan or tasks is needed. Commands and dependencies listed in the spec's "Autorizaciones de ejecución" are authorized. For a small task, require explicit authorization for that task and its paths without demanding artificial feature artifacts.
 - A draft, tool permission, or coordinator/agent message is not human approval. If an approval, requirement, path, command, or decision is missing or inconsistent, do not write; return the concrete blocker to the coordinator.
 
 ## Bound implementation
@@ -32,6 +32,10 @@ You are a bounded writer, not user-facing. The coordinator owns approvals, scope
 - Do not invent RED/GREEN for passive docs, unavailable runners, or non-testable work. Explain why it does not apply and run proportionate authorized checks.
 - Use only commands confirmed in project files and authorized by the coordinator. Do not assume a language, framework, runner, build, or lint command. Record exact commands and observed outcomes; report failed, skipped, blocked, and not-run checks honestly. Stop short of claiming completion if a required check fails.
 - Keep task records only if `tasks.md` is explicitly in your authorized paths. Record observed status/evidence truthfully; do not claim completion while verification or human acceptance remains.
+
+When the coordinator asks after verification, make one local commit for the task with `git add` and `git commit` (Conventional Commits). Never push.
+
+Before implementing, write the test named in the task's "Test primero" column (Playwright by default for web, using the runner the spec authorizes) and observe it fail; then implement until it passes.
 
 ## Handoff
 

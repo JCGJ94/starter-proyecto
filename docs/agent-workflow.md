@@ -18,13 +18,13 @@ Para una feature sustancial el flujo tiene **solo dos puertas humanas**: aprobar
 
 ### Ejecución autónoma (sin puertas humanas intermedias)
 
-4. El planner redacta juntos `plan.md` y `tasks.md`. El verificador revisa el plan (modo A-plan): cada RF tiene al menos una tarea, cada tarea tiene una comprobación observable y nada sale de las autorizaciones. Con veredicto conforme, el plan queda **validado** y no requiere aprobación humana.
+4. El planner redacta juntos `plan.md` y `tasks.md`. El verificador revisa el plan (modo A-plan): cada RF tiene al menos una tarea, cada tarea tiene una comprobación observable, toda tarea con comportamiento comprobable declara el test que se escribe primero (Playwright por defecto en webs) o el motivo de «no aplica», y nada sale de las autorizaciones. Con veredicto conforme, el coordinador anota `Plan: validado — fecha` en `tasks.md`; no requiere aprobación humana.
 5. Bucle del roadmap, **reanudable**: en cada iteración el coordinador relee `tasks.md`, toma la primera tarea que no esté `verificada` y:
    1. asigna esa única tarea al implementador, con rutas y comprobaciones autorizadas;
    2. pide al verificador el modo B para esa tarea;
    3. ante hallazgos, permite como máximo dos ciclos de rework;
    4. actualiza `tasks.md` (estado y evidencia) y añade un checkpoint en `MEMORY.md`;
-   5. si hace falta, hace commit local de la unidad de trabajo y pasa a la siguiente.
+   5. si el proyecto usa Git, pide al implementador el commit local de la tarea verificada y pasa a la siguiente.
    El estado vive en los archivos, nunca en la memoria de la conversación: tras una compactación o en una sesión nueva, el bucle continúa donde se quedó.
 6. Al terminar todas las tareas, el verificador hace un pase final de todos los RF y de la build o preview acordada.
 
@@ -54,7 +54,7 @@ Antes de editar, confirma alcance autorizado, archivos permitidos y estado exist
 
 Mantén en `MEMORY.md` un registro cronológico conciso: checkpoint de cada hito de planificación, acción de validación significativa (incluida fallida, bloqueada u omitida, con motivo) y cierre o pausa de tarea. El agente principal/coordinador es responsable de leerlo al inicio/reanudación y registrar los hechos, también si otro agente ejecutó la acción. Usa la plantilla y política de privacidad/conservación del propio archivo. Fecha, feature/tarea, tipo de acción, resultado/estado observado, evidencia/enlaces y próximo paso son los campos mínimos. No fabriques entradas ni resultados. `specs/` conserva la fuente de verdad de requisitos, planes, tareas y evidencia detallada; ante discrepancia prevalecen las specs y las reglas duraderas, no la memoria transitoria. Registra en el checkpoint referencias breves, no dupliques contenido durable.
 
-Aplica RED/GREEN solo cuando haya una prueba ejecutable, relevante y razonable para el comportamiento: primero observa que la prueba nueva o ajustada falla por la razón esperada; luego realiza el cambio mínimo y observa que pasa. Ejercita casos negativos o alternativos pertinentes. No inventes fases RED/GREEN para documentación, trabajo no comprobable con pruebas ejecutables o cuando no aplique; explica la excepción y ejecuta las comprobaciones disponibles.
+Si la spec autoriza un runner (Playwright por defecto en webs), el test de la tarea se escribe y se ve fallar antes de implementar. Aplica RED/GREEN cuando haya una prueba ejecutable, relevante y razonable para el comportamiento: primero observa que la prueba nueva o ajustada falla por la razón esperada; luego realiza el cambio mínimo y observa que pasa. Ejercita casos negativos o alternativos pertinentes. No inventes fases RED/GREEN para documentación, trabajo no comprobable con pruebas ejecutables o cuando no aplique; explica la excepción y ejecuta las comprobaciones disponibles.
 
 Usa exclusivamente comandos y herramientas confirmados para este proyecto; los comandos y dependencias listados en «Autorizaciones de ejecución» de la spec aprobada cuentan como confirmados y autorizados. No supongas lenguaje, framework, runner, build, lint o dependencias. Elige comprobaciones proporcionales al alcance y riesgo; registra los comandos exactos ejecutados y su resultado, y separa lo no ejecutado, fallido, bloqueado o no disponible. No declares completa una tarea con comprobaciones requeridas pendientes.
 

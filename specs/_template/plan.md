@@ -1,6 +1,6 @@
 # Plan NNN — [nombre de la feature]
 
-**Estado:** borrador | validado — [fecha] (verificador, modo A-plan)
+**Estado:** se registra en `tasks.md` (línea «Plan»), que es el archivo que escribe el coordinador.
 
 > Lo redacta el planner tras aprobar la spec. No requiere aprobación humana: el verificador lo revisa y el coordinador lo marca `validado`.
 
@@ -21,5 +21,8 @@
 - [Riesgo]: [mitigación].
 
 ## Validación
+
+Cada RF con comportamiento observable tiene un test Playwright (o unitario) escrito antes de implementar. Indica aquí el runner autorizado en la spec.
+
 
 - [Comando autorizado o comprobación manual] → [RF que cubre].

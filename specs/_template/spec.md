@@ -36,6 +36,7 @@ Todo lo que no figure aquí obliga al coordinador a parar y preguntar.
 
 - **Stack:** [lenguaje, framework, versión].
 - **Dependencias permitidas:** [paquetes o «las que requiera el stack elegido, sin servicios de pago»].
+- **Tests (obligatorio):** Playwright por defecto para webs (`npx playwright install`, `npx playwright test`); runner unitario si hay lógica (p. ej. Vitest, `npx vitest run`). Si no hay tests, escribe «sin tests» y el motivo.
 - **Comandos permitidos:** [p. ej. `npm install`, `npm run dev`, `npm run build`, `npm test`].
 - **Rutas editables:** [p. ej. todo el repo salvo `docs/context/` y `.env*`].
 - **Servicios externos:** [ninguno | APIs concretas sin coste].

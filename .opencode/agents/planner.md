@@ -33,6 +33,8 @@ Draft or revise only the feature's `spec.md` when authorized for this phase. Sta
 
 Write only to the assigned feature path among `specs/*/spec.md`, and only when the effective edit permission allows it. If permission blocks a write, return the proposed content or precise blocker to the coordinator; never route around the restriction.
 
+When the coordinator relays the human's explicit approval, record `Estado: aprobada — <fecha>` in the spec; that is the only status you write.
+
 ## Plan and tasks draft
 
 Start this phase only after the coordinator confirms explicit human approval of the current spec. Draft `plan.md` and `tasks.md` together as a coherent pair; do not draft either alone as a substitute for joint review.
@@ -41,7 +43,7 @@ The plan should map the approved requirements to an approach, affected paths/are
 
 The task breakdown should be small and ordered, map tasks to relevant RFs, and give each task a concrete done-when result and applicable check. Keep the breakdown consistent with the plan and approved scope. Label both documents as drafts for verifier plan review (mode A-plan).
 
-Return both paths and a concise summary. No human approval of plan or tasks is required: after the verifier finds the plan conforming, the coordinator marks it `validado` and implementation starts.
+Return both paths and a concise summary. No human approval of plan or tasks is required: after the verifier finds the plan conforming, the coordinator records `Plan: validado` in `tasks.md` and implementation starts.
 
 ## Change requests
 

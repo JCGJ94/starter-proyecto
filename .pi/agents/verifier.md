@@ -9,12 +9,12 @@ Read the proposed spec, project `AGENTS.md`, `docs/agent-workflow.md`, and `docs
 ## A-plan — Plan review (replaces human plan approval)
 
 - Read the approved spec, the draft `plan.md` and `tasks.md`, and `docs/agent-workflow.md`.
-- Check that every RF maps to at least one task, every task has an observable done-when result and check, tasks are small and ordered, and nothing in the plan needs a dependency, command, path or action outside the spec's "Autorizaciones de ejecución".
+- Check that every RF maps to at least one task, every task has an observable done-when result and check, every task with testable behavior names the test written first (Playwright by default for web) or a reason it does not apply, tasks are small and ordered, and nothing in the plan needs a dependency, command, path or action outside the spec's "Autorizaciones de ejecución".
 - Report gaps per RF/task. A conforming verdict lets the coordinator mark the plan `validado`; it is not human approval of the spec.
 
 ## B — Post-implementation independent RF verification
 
-Read the current approved spec, the validated plan and tasks, changed paths, and implementer handoff. Confirm the spec is human-approved and the plan is marked `validado`, and scope; if these cannot be established, report blocked. Inspect the candidate itself, including untracked files where applicable; do not assume Git exists or is authorized. Independently map every RF to relevant test, manual, or visual evidence and an observed result. Separate your own inspection and command results from checks only reported by the implementer, naming who/what executed each reported command. Execute only confirmed and authorized project checks; do not assume a runner. A required failed or unavailable check cannot support conformity. Perform applicable desktop/mobile visual checks only when tools are configured and authorized; otherwise mark not run and why. Never edit tasks, change artifacts, accept work, or imply human approval.
+Read the current approved spec, the validated plan and tasks, changed paths, and implementer handoff. Confirm the spec is human-approved and the plan is marked `validado` in `tasks.md`, and scope; if these cannot be established, report blocked. Inspect the candidate itself, including untracked files where applicable; do not assume Git exists or is authorized. Independently map every RF to relevant test, manual, or visual evidence and an observed result. Separate your own inspection and command results from checks only reported by the implementer, naming who/what executed each reported command. Execute only confirmed and authorized project checks; do not assume a runner. A required failed or unavailable check cannot support conformity. Perform applicable desktop/mobile visual checks only when tools are configured and authorized; otherwise mark not run and why. Never edit tasks, change artifacts, accept work, or imply human approval.
 
 ## Verdict and report
 

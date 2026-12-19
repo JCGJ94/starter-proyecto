@@ -18,7 +18,8 @@
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(ls *)",
-      "Bash(mkdir *)"
+      "Bash(mkdir *)",
+      "Bash(npm test)"
     ],
     "deny": [
       "Bash(git push *)",
@@ -33,9 +34,24 @@
       "Bash(npx vercel *)",
       "Bash(npx netlify *)",
       "Bash(gh *)",
-      "Read(./.env)",
-      "Read(./.env.*)",
-      "Read(./**/secrets/**)"
+      "Bash(git push)",
+      "Bash(git * push *)",
+      "Bash(* git push *)",
+      "Bash(npm publish)",
+      "Bash(npx gh *)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
+      "Read(./**/secrets/**)",
+      "Bash(cat *.env*)",
+      "Bash(less *.env*)",
+      "Bash(more *.env*)",
+      "Bash(head *.env*)",
+      "Bash(tail *.env*)",
+      "Bash(cp *.env*)",
+      "Bash(mv *.env*)",
+      "Bash(source *.env*)",
+      "Bash(grep *.env*)",
+      "Bash(git add *.env*)"
     ]
   }
 }

@@ -45,7 +45,7 @@ Read, in order: `MEMORY.md`, `AGENTS.md`, `docs/constitution.md`, `docs/agent-wo
 
 ## Plan phase (autonomous)
 
-4. Planner drafts `plan.md` and `tasks.md` together. Verifier mode A-plan checks: every RF covered by a task, every task has an observable check, nothing outside the spec's authorizations. Up to two correction rounds; then mark the plan `validado` and continue. No human approval.
+4. Planner drafts `plan.md` and `tasks.md` together. Verifier mode A-plan checks: every RF covered by a task, every task has an observable check, nothing outside the spec's authorizations. Up to two correction rounds; then record `Plan: validado — <fecha>` in `tasks.md` and continue. No human approval.
 
 ## Roadmap loop (autonomous, resumable)
 
@@ -54,7 +54,8 @@ Read, in order: `MEMORY.md`, `AGENTS.md`, `docs/constitution.md`, `docs/agent-wo
    2. Assign verifier mode B for that task, independent of the implementer.
    3. On findings, at most two bounded rework cycles.
    4. Update the task's status and evidence in `tasks.md`; add a `MEMORY.md` checkpoint.
-   5. Continue with the next task. Do not stop to report progress; a progress update is not a request for permission.
+   5. Ask the implementer to make the local commit for the verified task when the project uses Git.
+   6. Continue with the next task. Do not stop to report progress; a progress update is not a request for permission.
 6. After the last task, verifier runs a final mode B pass over every RF plus the agreed build/preview.
 
 ## Mandatory stops

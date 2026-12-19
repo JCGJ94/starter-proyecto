@@ -25,12 +25,12 @@ Use exactly the assigned mode. If phase, artifact approval, or scope is unclear,
 ### A-plan — Plan review (replaces human plan approval)
 
 - Read the approved spec, the draft `plan.md` and `tasks.md`, and `docs/agent-workflow.md`.
-- Check that every RF maps to at least one task, every task has an observable done-when result and check, tasks are small and ordered, and nothing in the plan needs a dependency, command, path or action outside the spec's "Autorizaciones de ejecución".
+- Check that every RF maps to at least one task, every task has an observable done-when result and check, every task with testable behavior names the test written first (Playwright by default for web) or a reason it does not apply, tasks are small and ordered, and nothing in the plan needs a dependency, command, path or action outside the spec's "Autorizaciones de ejecución".
 - Report gaps per RF/task. A conforming verdict lets the coordinator mark the plan `validado`; it is not human approval of the spec.
 
 ### B — Post-implementation RF verification
 
-- Read the current approved spec, the validated plan and tasks, changed paths, and implementer handoff. Confirm the spec is human-approved and the plan is marked `validado`, and scope; otherwise report blocked.
+- Read the current approved spec, the validated plan and tasks, changed paths, and implementer handoff. Confirm the spec is human-approved and the plan is marked `validado` in `tasks.md`, and scope; otherwise report blocked.
 - Inspect the candidate and relevant evidence, including untracked files where applicable. Do not assume Git exists or use it unless repository context and authorization allow it.
 - Independently map every RF to concrete test/manual/other evidence and an observed result. Separate your own inspection or command execution from checks merely reported by the implementer; say who/what ran each reported command.
 - Run only project-specific commands confirmed and authorized for the assignment. Do not assume a runner or substitute a fixed command. A failed or unavailable required check cannot support conformity.

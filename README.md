@@ -13,7 +13,7 @@ cd mi-cliente && rm -rf .git archive && git init
 2. Deja el material del cliente en `docs/context/` (ver su README).
 3. Arranca el coordinador (`claude --agent coordinator` u OpenCode con el agente `coordinator`) y pídele la spec: «Lee AGENTS.md, sección Empieza aquí, y redacta la spec 001».
 4. Responde las preguntas abiertas y **aprueba la spec**, incluidas sus «Autorizaciones de ejecución».
-5. El coordinador planifica, implementa y verifica tarea a tarea sin pedirte nada más. Solo se detiene en las paradas obligatorias de `docs/agent-workflow.md`.
+5. El coordinador planifica, implementa y verifica tarea a tarea, con el test escrito antes de cada implementación (Playwright por defecto en webs) sin pedirte nada más. Solo se detiene en las paradas obligatorias de `docs/agent-workflow.md`.
 6. Recibes el informe de demo y revisas el producto. Publicar la demo siempre lo decides tú.
 
 `archive/v0/` guarda las notas originales de la plantilla y sus logbooks; no forma parte de un proyecto nuevo.
