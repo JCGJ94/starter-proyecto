@@ -89,3 +89,32 @@ Keep this file short: promoted entries can be collapsed to one line each once th
   Rule: measure on PNG masters kept in the work directory; ship webp to the page.
   Evidence: `journey-chain.sh seams`, stage comparison.
   Status: fixed in scripts/journey-chain.sh
+
+- 2026-12-19 · benchmark casa-de-ander (A WebGL zoom vs B engine + depth dolly) · route F without a generator
+  Defect: the demo zoomed ×1.3 per keyframe, but the generated keyframes did not advance evenly. Measured: three of eight pairs were ×1.0 (same viewpoint, different details) and others ×1.4–2. Its dissolves overlaid framings that did not match.
+  Rule: measure each keyframe pair (`scripts/depth-dolly/align.py`, or by hand under 30 inliers) and drive the camera from the measurements; when nothing generates video, use the depth dolly, not a uniform zoom.
+  Evidence: `journey-qa.mjs compare`. Desktop: change per 0.1 vh 9.4% (A) vs 8.5% (B); pacing p95 50 vs 16.7 ms in headless Chromium; 0 jumps in both. B weighs 7.5 MB vs 2.4 MB. Side-by-side films in the benchmark branch report.
+  Status: promoted to scripts/depth-dolly/README.md
+
+- 2026-12-19 · benchmark casa-de-ander · journey engine
+  Defect: four engine gaps, all seen on the real page.
+  - The hero scene could not be the page's h1.
+  - Server-rendered fallback content was wiped on mount.
+  - The last scene's copy sat over the next section when there was no stage.
+  - The copy gradient darkened the film even with no copy on screen.
+  Rule: per-section `heading`, `data-lj-fallback` children hidden (not removed) while the engine runs, last copy fades out with the clip's last quarter (`keepLastCopy` to keep it), veil opacity follows the visible copy, silent scenes (no copy) for arrivals.
+  Evidence: `/b` on casa-de-ander, desktop and mobile screenshots before and after; `engine-check.mjs` 54/54.
+  Status: fixed in assets/journey-engine.js
+
+- 2026-12-19 · benchmark casa-de-ander · media weight
+  Defect: the skill's CRF 20 desktop encode gave 11.6 MB of clips for a 10 s depth-dolly journey.
+  Rule: choose the CRF on a 1:1 crop of a detailed frame. Rendered, noise-free footage looked the same at CRF 26 (5.8 MB). Keep CRF 20 as the default only for generated footage with grain.
+  Evidence: crops of the same frame at CRF 20, 23 and 26 (11.5 / 8.2 / 5.8 MB).
+  Status: defaults set in scripts/depth-dolly/cut.sh
+
+- 2026-12-19 · journey QA · all
+  Defect: the first QA runs flagged by-design motion as journey defects: a header that hides on scroll down, an auto-scrolling dish strip, and a video seek landing on the neighbouring frame when scrolling back.
+  Rule: mask parts that move by design (`--mask`); screenshot only once the picture is at rest; a reverse difference within one sweep step is not a mismatch.
+  Evidence: casa-de-ander A: reverse diff 13% → 3.2% after masking; B: currentTime 4.619 vs 4.629 s is one frame apart.
+  Status: fixed in scripts/journey-qa.mjs
+

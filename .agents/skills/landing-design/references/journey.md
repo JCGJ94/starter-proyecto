@@ -30,6 +30,10 @@ Ask only what you cannot default. The subject is the user's to state, in their o
 | Mobile | Desktop only, or desktop + a native 9:16 chain (about twice the generations). Never ship a centre crop as "the mobile version" without saying so. | **Always ask**, with the number of extra generations. |
 | Budget | Generator (adapter), tier, and the estimate from `journey-chain.sh estimate`. | Get a go **before** anything renders. |
 
+## 1b. No generator
+
+With keyframes and no video budget, `scripts/depth-dolly/` renders the journey locally from depth maps and feeds the same engine. Pick it at intake when the user declines the estimate, or to show a cheap version before paying for generation.
+
 ## 2. Camera architecture
 
 Three properties decide whether a chain reads as one camera:

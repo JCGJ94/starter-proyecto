@@ -35,6 +35,7 @@
        connScroll: 0.9,          // ...per connector clip
        crossfade: 0.08,          // seam dissolve width (viewport-heights)
        tail: 0.35,               // scroll (vh) holding the last frame when there is no stage
+       keepLastCopy: false,      // no stage: the last scene's copy fades out with the clip's end
        maxClipMB: 10,            // console warning when a fetched clip is larger
        mode: 'auto',             // 'auto' | 'video' | 'stills' | 'stacked'
        headingLevel: 2,          // heading level of each scene title
@@ -49,6 +50,8 @@
            scroll: 1.6,          // optional: more scroll = longer dwell in this scene
            linger: 0.45,         // optional 0..0.6: camera settles mid-scene, seams untouched
            eyebrow, title, body, tags: [],
+           heading: 1,           // optional: heading level of this title (1 for the hero scene)
+                                 // no eyebrow, title or body = a silent scene (camera only, no copy)
            cta: { primary: { label, href }, secondary: { label, href } } },
        ],
        connectors: [url | null, ...],        // length = sections.length - 1; null = direct crossfade
@@ -80,6 +83,10 @@
      - Do not put `overflow: hidden` on an ancestor of the container (it breaks
        position: sticky). Use `overflow-x: clip` on html/body if you need it.
      - Put a skip link before the container that targets the content after it.
+     - Server-rendered pages: put the journey's copy and first still inside the container
+       in an element with data-lj-fallback. It is what crawlers and no-JS visitors get;
+       the engine hides it while it runs. Give the first scene `heading: 1` when the
+       journey opens the page, so the page keeps one h1.
    ========================================================================== */
 
 (function (root) {
@@ -111,6 +118,10 @@
 
     injectCSS();
     container.classList.add('lj-root');
+    // Server-rendered fallback (no JS, crawlers): children marked data-lj-fallback stay in the
+    // DOM but are hidden while the engine runs, and shown again by destroy().
+    const FALLBACK = Array.prototype.filter.call(container.children, (n) => n.hasAttribute('data-lj-fallback'));
+    FALLBACK.forEach((n) => { n.hidden = true; });
 
     // ---- tiny event bus ----
     const handlers = {};
@@ -235,6 +246,7 @@
         const c = buildCopy(s, i, 'lj-copy');
         c.inert = true; c.setAttribute('aria-hidden', 'true'); c._shown = false;
         copyLayer.appendChild(c); copies.push(c);
+        if (route && !s.title && !s.label) { dots.push(null); return; }  // silent, unnamed scene: no dot
         if (route) {
           const dot = el('button', 'lj-route__dot'); dot.type = 'button';
           if (s.accent) dot.style.setProperty('--lj-accent', s.accent);
@@ -301,7 +313,7 @@
             // Hide the poster only once a real frame has painted (iOS paints nothing
             // for a seeked-but-never-played muted video).
             v.addEventListener('seeked', () => { s.el.classList.add('has-clip'); }, { once: true });
-            v.addEventListener('loadeddata', () => { try { v.pause(); } catch (e) {} if (userReady) primeVideo(v); });
+            v.addEventListener('loadeddata', () => { try { v.pause(); } catch { /* ignore */ } if (userReady) primeVideo(v); });
             s.el.appendChild(v); s.video = v; s.hasClip = true;
           })
           .catch((err) => { s.loading = false; console.warn('[journey] clip failed, keeping still:', err.message); });
@@ -337,16 +349,23 @@
 
         const stageOp = STAGE ? smooth((y - lastEnd) / Math.max(1, 0.12 * vh)) : 0;
 
+        let veil = 0;
         for (let i = 0; i < N; i++) {
           const seg = SECTIONS[i]._seg;
           const pr = clamp((y - seg.start) / (seg.end - seg.start));
           const before = y < seg.start, after = y > seg.end;
           let cop;
           if (i === 0 && N > 1) cop = after ? 0 : smooth(1 - pr / 0.62);
-          else if (i === N - 1) cop = before ? 0 : smooth(pr / 0.4);
+          else if (i === N - 1) {
+            cop = before ? 0 : smooth(pr / 0.4);
+            // No stage: the page continues after the journey, so the last copy leaves with the
+            // clip's last quarter instead of sitting over the next section (keepLastCopy: true to keep it).
+            if (!STAGE && !config.keepLastCopy) cop *= smooth((1 - pr) / 0.25);
+          }
           else cop = (before || after) ? 0 : smooth(1 - Math.abs(pr - 0.5) / 0.5);
           if (i === N - 1) cop *= (1 - stageOp);
           const c = copies[i];
+          if (!c.classList.contains('lj-copy--silent')) veil = Math.max(veil, cop);
           c.style.opacity = cop;
           c.style.transform = 'translateY(' + ((0.5 - pr) * 3).toFixed(2) + 'vh)';
           const shown = cop > 0.5;
@@ -356,12 +375,14 @@
           }
         }
 
+        copyLayer.style.setProperty('--lj-veil', veil.toFixed(3));  // the readability gradient follows the copy
+
         const cur = SEGMENTS[ci];
         const near = clamp(cur.kind === 'dive' ? cur.si
           : (((y - cur.start) / (cur.end - cur.start)) > 0.5 ? cur.si + 1 : cur.si), 0, N - 1);
         if (near !== activeIndex) {
           activeIndex = near;
-          dots.forEach((d, k) => { d.classList.toggle('is-active', k === near); if (k === near) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current'); });
+          dots.forEach((d, k) => { if (!d) return; d.classList.toggle('is-active', k === near); if (k === near) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current'); });
           const acc = SECTIONS[near].accent;
           if (acc) container.style.setProperty('--lj-accent', acc); else container.style.removeProperty('--lj-accent');
           emit('section', { index: near, id: SECTIONS[near].id });
@@ -393,7 +414,7 @@
           s.cur += (s.target - s.cur) * 0.18;
           const dur = s.video.duration || 1;
           const t = clamp(s.cur, 0, 0.999) * dur;
-          if (Math.abs(s.video.currentTime - t) > eps) { try { s.video.currentTime = t; } catch (e) {} }
+          if (Math.abs(s.video.currentTime - t) > eps) { try { s.video.currentTime = t; } catch { /* ignore */ } }
         }
         requestAnimationFrame(raf);
       }
@@ -402,7 +423,7 @@
 
       function primeVideo(v) {
         if (!isMobile() || !v) return;
-        try { const p = v.play(); if (p && p.then) p.then(() => { try { v.pause(); } catch (e) {} }).catch(() => {}); } catch (e) {}
+        try { const p = v.play(); if (p && p.then) p.then(() => { try { v.pause(); } catch { /* ignore */ } }).catch(() => {}); } catch { /* ignore */ }
       }
       function onFirstGesture() {
         if (userReady) return;
@@ -455,6 +476,8 @@
     // COPY
     // ========================================================================
     function buildCopy(s, i, cls) {
+      // A scene with no eyebrow, title or body is silent: the camera moves, no copy (and no h tag).
+      if (!s.title && !s.eyebrow && !s.body) return el('div', cls + ' lj-copy--silent');
       const c = el('article', cls);
       if (s.accent) c.style.setProperty('--lj-accent', s.accent);
       const hid = 'lj-h-' + (s.id || i) + '-' + uid();
@@ -464,7 +487,8 @@
         num.setAttribute('aria-hidden', 'true'); c.appendChild(num);
       }
       if (s.eyebrow) c.appendChild(el('p', 'lj-copy__eyebrow', s.eyebrow));
-      const h = el('h' + HL, 'lj-copy__title', s.title || s.label || '');
+      const lvl = s.heading ? Math.min(6, Math.max(1, s.heading)) : HL;
+      const h = el('h' + lvl, 'lj-copy__title', s.title || s.label || '');
       h.id = hid; c.appendChild(h);
       if (s.body) c.appendChild(el('p', 'lj-copy__body', s.body));
       if (s.tags && s.tags.length) {
@@ -607,7 +631,8 @@
 
     // ---- helpers ----
     function teardown() {
-      container.textContent = '';
+      Array.prototype.slice.call(container.children).forEach((n) => { if (FALLBACK.indexOf(n) < 0) n.remove(); });
+      FALLBACK.forEach((n) => { n.hidden = false; });
       container.classList.remove('lj-root', 'lj-root--stacked');
       container.style.removeProperty('--lj-accent');
     }
@@ -640,7 +665,7 @@
 .lj-scene__still,.lj-scene__video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
 .lj-scene__still{will-change:transform;} .lj-scene.has-clip .lj-scene__still{opacity:0;} .lj-scene__video{z-index:1;}
 .lj-copylayer{position:absolute;inset:0;z-index:30;pointer-events:none;}
-.lj-copylayer::before{content:"";position:absolute;inset:0;width:min(58vw,780px);
+.lj-copylayer::before{content:"";position:absolute;inset:0;width:min(58vw,780px);opacity:var(--lj-veil,1);
   background:linear-gradient(90deg,var(--lj-canvas) 0%,color-mix(in srgb,var(--lj-canvas) 70%,transparent) 45%,transparent 100%);}
 .lj-copy{position:absolute;left:clamp(20px,5vw,72px);top:50%;translate:0 -50%;width:min(42vw,480px);opacity:0;will-change:opacity,transform;}
 .lj-copy:not([inert]){pointer-events:auto;}

@@ -27,6 +27,7 @@ Read only what the current step needs.
 | `references/learnings.md` | Always at step 1, and append at step 9. |
 | `references/journey.md` | The page is a continuous camera journey (routes F and G): intake, camera, prompts, pacing, seam QA. |
 | `assets/journey-engine.js`, `assets/journey-template.html` | Routes F and G. Copy them into the project; do not rewrite the engine. `assets/fixtures/` checks it without generation cost. |
+| `scripts/depth-dolly/` | A journey from still keyframes with no video generator: depth maps, pair measurement, rendered dolly, cut into engine sections. |
 | `scripts/journey-qa.mjs` | Checking a built journey page in a browser: jumps, dead scroll, reverse, pacing, LCP, bytes, reduced motion. `compare` puts two builds side by side. |
 | `scripts/journey-chain.sh`, `adapters/` | Producing a journey's media: stills → chain → encodes → seams → config, through one generator adapter (`adapters/README.md`). `adapters/dryrun.sh` tests it at zero cost. |
 
@@ -63,7 +64,7 @@ Hand-offs are the design spec (step 4 output) and the defect list (step 8 output
 |---|---|
 | No primary action is defined | Stop and ask; a landing page without one goal cannot be judged. |
 | Only still images are available but motion is wanted | Use the image-to-video or image-motion routes in `media-pipeline.md`. Video is never a prerequisite. |
-| No video generator is available | Use code-driven motion on the still (layered parallax, depth-map displacement, masked reveals) or ship a static hero. |
+| No video generator is available | For a journey through several stills, use the depth dolly (`scripts/depth-dolly/`) with the journey engine. For a single still, use code-driven motion (layered parallax, depth-map displacement, masked reveals) or ship a static hero. |
 | An asset comes from social media, a gallery, or a paid library | Inspiration only until rights are verified for this use; see `sources.md`. |
 | The page should feel like one continuous journey through places | Use direction 10 (Continuous Camera), the "Journey pages" recipes in `sections.md`, the chained flight (route F) and, if the visitor must act at the end, the video-to-interaction stage (route G) built with `references/journey.md`, `scripts/journey-chain.sh`, and `assets/journey-engine.js`. |
 | Interactive 3D is requested | Choose explicitly: pre-rendered video, WebGL/canvas, or static. Generated video with "depth" is not interactive 3D. |

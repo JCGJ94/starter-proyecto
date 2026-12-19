@@ -1,0 +1,61 @@
+# Depth dolly: a journey from still keyframes, no video generator
+
+Turns a chain of keyframes into one continuous camera move with real depth parallax: near objects pass faster than the far wall. It runs locally at no cost and makes no external calls once the model is downloaded. The output plugs into the same engine as generated clips (`assets/journey-engine.js`).
+
+Use it when there is no video budget, to show the client a journey before paying for generation, or as the shipped version when the keyframes are good.
+
+It cannot invent what the keyframes do not show. A tilt (looking down at a table) or a viewpoint change becomes a dissolve, not a camera move.
+
+Benchmarked on casa-de-ander, 2026-12-19, against a WebGL zoom over the same keyframes:
+- 0 visible jumps;
+- smoother frame pacing;
+- more parallax;
+- about 3× the bytes (see `references/learnings.md`).
+
+## Needs
+
+- `python3` with `numpy`, `opencv-python-headless` and `onnxruntime` (`pip install numpy opencv-python-headless onnxruntime`), plus `ffmpeg` with libx264 and libwebp.
+- **Depth Anything V2 Small** as ONNX: `depth_anything_v2_vits.onnx`, about 99 MB. The Small model weights are Apache-2.0; the Base and Large weights are non-commercial, so do not use them for client work. The tested export is the v2.0.0 release of github.com/fabio-sim/Depth-Anything-ONNX. Check the license of the export you download and record it in the asset manifest (`sources.md`).
+
+## Steps
+
+1. **Keyframes.** Stills of one walk, each a few steps after the previous one, all with the same aspect (3:2 or 16:9). The image adapters or a photographer produce them (`journey.md` §4).
+2. **Depth**, one map per keyframe (about 1 s each on a CPU):
+   ```bash
+   DEPTH_MODEL=path/to/depth_anything_v2_vits.onnx python3 depth.py k01.png depth/k01.png
+   ```
+   Look at the maps. Near should be bright, and edges should follow the objects.
+3. **Measure each pair.** Generated keyframes do not advance at a constant zoom: in the benchmark, three of eight pairs were ×1.0 (same viewpoint, different details) and others were ×1.4–2.
+   ```bash
+   python3 align.py k01.png k02.png   # {"scale": 1.37, "cx": 771, "cy": 510, "inliers": 96, ...}
+   ```
+   Trust it at 30 inliers or more. Below that, measure by hand (a door's width in both frames), overlay frame B scaled into frame A to check, and write the values in the config.
+4. **Config** (`casa.json`):
+   ```json
+   { "fps": 24, "speed": 0.16, "overscan": 1.14, "parallax": 0.85, "hero_fy": 0.0, "hero_settle": 0.3,
+     "frames": [
+       { "name": "k01", "image": "k01.png", "depth": "depth/k01.png", "next": { "scale": 2.05, "target": [730, 705] } },
+       { "name": "k02", "image": "k02.png", "depth": "depth/k02.png" } ] }
+   ```
+   - `next` holds the pair measurement: the scale, and the target, which is where the next frame's centre falls in this frame's pixels.
+   - `speed` is log-zoom per second, which sets a constant perceived camera speed.
+   - `parallax` runs from 0 (flat zoom) to 1.
+   - The first frame starts unscaled and anchored at `hero_fy`, so a sign at the top stays in view. The last frame lands unscaled and centred, so a CSS background of the same image continues it without a seam.
+   - Optional per frame: `dwell` stretches a dissolve and `lead` starts it earlier.
+5. **Render** both variants. Each takes about 40 s for 240 frames on a CPU. The script prints the dissolve windows in log-zoom.
+   ```bash
+   python3 render.py casa.json out desktop    # 1280×720
+   python3 render.py casa.json out mobile     # 720×1280
+   ```
+   Look at a contact sheet before going on. Doubled outlines during a dissolve mean the pair measurement is wrong.
+6. **Cut into sections and encode.** Clips share their seam frame, so the engine's seams are exact (`connectors: null`, small `crossfade`). Pick the cut points from the printed windows, one per chapter boundary:
+   ```bash
+   bash cut.sh out desktop public/journey "0.80 1.10 1.40" "facade door room table"
+   bash cut.sh out mobile  public/journey "0.80 1.10 1.40" "facade door room table"
+   ```
+   - The defaults are CRF 26 on desktop (GOP 8) and CRF 27 on mobile (GOP 4). This footage has no noise; at 1:1 these looked the same as CRF 20 at half the weight. Check a 1:1 crop before you lower the weight further.
+7. **Wire the engine.**
+   - One section per clip, `still` = the poster `cut.sh` wrote.
+   - Give each scene's `scroll` in proportion to the log-zoom it covers, and shorten the hero.
+   - A closing scene with no copy (silent) lets what follows arrive on a clear frame.
+   - Then run `scripts/journey-qa.mjs`.

@@ -156,7 +156,7 @@ async function desktopChecks(browser, vp) {
   await page.evaluate(() => document.getElementById('after-journey').scrollIntoView({ block: 'center' }));
   await sleep(400);
   const covered = await page.evaluate(() => {
-    const r = document.querySelector('#after-journey h2').getBoundingClientRect();
+    const r = document.querySelector('#after-journey > *').getBoundingClientRect();
     const n = document.elementFromPoint(r.left + 10, r.top + r.height / 2);
     return !(n && n.closest('#after-journey'));
   });

@@ -9,8 +9,12 @@
 //   --out DIR       output folder (default: ./journey-qa-out)
 //   --label NAME    name shown in reports (default: the URL)
 //   --step N        sweep step in viewport heights (default 0.1)
-//   --settle MS     wait after each scroll before the screenshot (default 300)
+//   --settle MS     wait after each scroll before the first screenshot (default 150); then the
+//                   script waits until two screenshots 120 ms apart match (2 s at most), so eased
+//                   or seeking renderers are measured at rest
 //   --only V        desktop | mobile (default: both)
+//   --mask SELS     comma-separated selectors painted over in every screenshot: parts that change
+//                   by design and are not the journey (a header that hides on scroll down, a marquee)
 //
 // What it measures, per viewport (desktop 1280×720, mobile 390×844 touch):
 //   errors      console errors, page errors, failed or 4xx/5xx requests
@@ -20,7 +24,8 @@
 //               a step whose change is far above its neighbours is a visible jump (a seam pop,
 //               a cut, a late image). Each one is saved as a before/after pair to look at.
 //   still runs  stretches of scroll where nothing on screen changes (dead scroll)
-//   reverse     the same scroll position reached from below must look the same
+//   reverse     the same scroll position reached from below must look the same (within one
+//               step's change: a video seek may land on the neighbouring frame)
 //   pacing      frame intervals and long tasks while wheel-scrolling through the journey
 //               (headless timing: use it to compare versions, not as a device number)
 //   reduced     prefers-reduced-motion: no horizontal overflow, CTA reachable, journey copy in the DOM
@@ -41,7 +46,7 @@ catch { console.error('Playwright is not installed; install it to run this check
 const args = process.argv.slice(2);
 if (args[0] === 'compare') { compare(args[1], args[2]); process.exit(0); }
 
-const opt = { journey: null, cta: null, out: 'journey-qa-out', label: null, step: 0.1, settle: 300, only: null };
+const opt = { journey: null, cta: null, out: 'journey-qa-out', label: null, step: 0.1, settle: 150, only: null, mask: null };
 const url = args.find((a, i) => !a.startsWith('--') && !(args[i - 1] || '').startsWith('--'));
 for (let i = 0; i < args.length; i++) {
   if (!args[i].startsWith('--')) continue;
@@ -118,6 +123,22 @@ async function stepState(page) {
   }, opt.cta);
 }
 
+// Screenshot once the picture has stopped changing (or after 2 s): easing and video seeks finish.
+const shot = (page) => page.screenshot({ type: 'jpeg', quality: 70, mask: opt.mask ? opt.mask.split(',').map((s) => page.locator(s.trim())) : [], maskColor: '#808080' });
+async function restShot(page, diff, stats) {
+  await sleep(opt.settle);
+  let prev = await shot(page);
+  const t0 = Date.now();
+  while (Date.now() - t0 < 2000) {
+    await sleep(120);
+    const cur = await shot(page);
+    if ((await diff(prev, cur)) < 0.25) return cur;
+    prev = cur;
+  }
+  if (stats) stats.unsettled++;
+  return prev;
+}
+
 async function runViewport(browser, name, diff, outDir) {
   const res = { name, fails: [], warns: [], notes: [] };
   const dir = path.join(outDir, name); fs.mkdirSync(dir, { recursive: true });
@@ -143,16 +164,16 @@ async function runViewport(browser, name, diff, outDir) {
   if (!b.found) res.notes.push('no journey element found: the whole page was swept');
   const stepPx = Math.max(4, Math.round(opt.step * b.vh));
   const ys = []; for (let y = b.start; y <= b.end; y += stepPx) ys.push(Math.round(y));
-  const shots = [], states = [];
+  const shots = [], states = [], rest = { unsettled: 0 };
   for (const y of ys) {
     await page.evaluate((y) => window.scrollTo(0, y), y);
-    await sleep(opt.settle);
-    shots.push(await page.screenshot({ type: 'jpeg', quality: 70 }));
+    shots.push(await restShot(page, diff, rest));
     states.push(await stepState(page));
   }
   const d = [];
   for (let i = 0; i + 1 < shots.length; i++) d.push(await diff(shots[i], shots[i + 1]));
   const pos = (i) => r1((ys[i] - b.start) / b.vh);
+  if (rest.unsettled) res.warns.push(`${rest.unsettled} step(s) never stopped moving within 2 s (animation that runs on its own, or a slow seek)`);
   res.sweep = { steps: ys.length, stepVh: opt.step, lengthVh: r1((b.end - b.start) / b.vh), diffs: d.map(r1), medianDiff: r1(median(d)) };
 
   // Pops: a change far above the local norm (window of 9 steps, excluding itself).
@@ -197,18 +218,20 @@ async function runViewport(browser, name, diff, outDir) {
 
   // Reverse: reach 5 positions from below and compare with the forward screenshot.
   res.reverse = [];
+  // Video seeks stop within a fraction of a frame, so scrolling back can land on the neighbouring
+  // frame. Only a difference larger than one sweep step's change is a real mismatch.
+  const revMax = Math.max(4, median(d) * 1.2);
   for (const k of [0.15, 0.35, 0.55, 0.75, 0.95]) {
     const i = Math.min(ys.length - 1, Math.floor(k * ys.length));
     await page.evaluate((y) => window.scrollTo(0, y), Math.min(b.max, ys[i] + 2 * b.vh));
-    await sleep(opt.settle);
+    await restShot(page, diff);
     await page.evaluate((y) => window.scrollTo(0, y), ys[i]);
-    await sleep(Math.max(opt.settle, 600));
-    const back = await page.screenshot({ type: 'jpeg', quality: 70 });
+    const back = await restShot(page, diff);
     const dd = await diff(shots[i], back);
     res.reverse.push({ atVh: pos(i), diff: r1(dd) });
-    if (dd > 4) fs.writeFileSync(path.join(dir, `reverse-${pos(i)}.jpg`), back);
+    if (dd > revMax) fs.writeFileSync(path.join(dir, `reverse-${pos(i)}.jpg`), back);
   }
-  const badRev = res.reverse.filter((r) => r.diff > 4);
+  const badRev = res.reverse.filter((r) => r.diff > revMax);
   if (badRev.length) res.warns.push(`scrolling back does not land on the same picture at ${badRev.map((r) => r.atVh + ' vh').join(', ')}`);
 
   // Pacing: wheel through the journey at a steady speed.
@@ -298,7 +321,7 @@ function html(report) {
 <style>body{font:15px/1.5 system-ui,sans-serif;margin:32px;color:#1f1a14;background:#f7f4ee}table{border-collapse:collapse;margin:12px 0}th,td{text-align:left;padding:4px 12px 4px 0;vertical-align:top}th{color:#6b6254;font-weight:500}
 .fail{color:#b91c1c;font-weight:600}.warn{color:#b45309}.sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}.sheet img,.pair img{width:100%;display:block}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:900px}figure{margin:8px 0}figcaption{font-size:12px;color:#6b6254}svg{background:#fff;border:1px solid #d6ccb8}</style>
-<h1>Journey QA · ${report.label}</h1><p>${report.url} · ${report.date} · step ${report.step} vh · settle ${report.settle} ms</p>${sec}`;
+<h1>Journey QA · ${report.label}</h1><p>${report.url} · ${report.date} · step ${report.step} vh · settle ${report.settle} ms${report.mask ? ' · masked: ' + report.mask : ''}</p>${sec}`;
 }
 
 function compare(a, b) {
@@ -330,7 +353,7 @@ function compare(a, b) {
 const browser = await chromium.launch();
 const diff = await differ(browser);
 fs.mkdirSync(opt.out, { recursive: true });
-const report = { label: opt.label, url, date: new Date().toISOString(), step: opt.step, settle: opt.settle, viewports: [] };
+const report = { label: opt.label, url, date: new Date().toISOString(), step: opt.step, settle: opt.settle, mask: opt.mask, viewports: [] };
 for (const v of opt.only ? [opt.only] : ['desktop', 'mobile']) {
   process.stdout.write(`${v}… `);
   const r = await runViewport(browser, v, diff, opt.out);
