@@ -42,6 +42,11 @@ Benchmarked on casa-de-ander, 2026-12-19, against a WebGL zoom over the same key
    - `parallax` runs from 0 (flat zoom) to 1.
    - The first frame starts unscaled and anchored at `hero_fy`, so a sign at the top stays in view. The last frame lands unscaled and centred, so a CSS background of the same image continues it without a seam.
    - Optional per frame: `dwell` stretches a dissolve and `lead` starts it earlier.
+   - Camera, all optional (the casa-de-ander values in brackets):
+     - `sway: [x, y]` is a slow drift in screen fractions [0.02, 0.012].
+     - `roll` is a slow tilt in degrees [0.5]. Near and far layers move apart with it, so the depth reads even when the zoom is slow.
+     - `shutter` is motion blur by temporal supersampling: the share of the frame interval the shutter is open [0.5]. Render time grows with it.
+     - `near_max` caps how much a near object may grow before its pixels smear [2.6]. Lower it if chair backs or plants turn into streaks as the camera passes them.
 5. **Render** both variants. Each takes about 40 s for 240 frames on a CPU. The script prints the dissolve windows in log-zoom.
    ```bash
    python3 render.py casa.json out desktop    # 1280×720
@@ -53,9 +58,18 @@ Benchmarked on casa-de-ander, 2026-12-19, against a WebGL zoom over the same key
    bash cut.sh out desktop public/journey "0.80 1.10 1.40" "facade door room table"
    bash cut.sh out mobile  public/journey "0.80 1.10 1.40" "facade door room table"
    ```
+   - `STAGE=1 bash cut.sh …` also writes `stage.webp` (or `stage-m.webp`) from the last clip's true last frame, so a stage over that frame starts with no seam.
    - The defaults are CRF 26 on desktop (GOP 8) and CRF 27 on mobile (GOP 4). This footage has no noise; at 1:1 these looked the same as CRF 20 at half the weight. Check a 1:1 crop before you lower the weight further.
 7. **Wire the engine.**
    - One section per clip, `still` = the poster `cut.sh` wrote.
    - Give each scene's `scroll` in proportion to the log-zoom it covers, and shorten the hero.
    - A closing scene with no copy (silent) lets what follows arrive on a clear frame.
    - Then run `scripts/journey-qa.mjs`.
+8. **Things on the last frame (optional).** For a restaurant, the camera can end on the table and the dishes arrive there as the engine's stage (`transition: 'drop'`). Cut each dish photo to a top-down plate with alpha:
+   ```bash
+   python3 plate.py photo.jpg public/journey/platos/dish.webp            # prints "covered"
+   python3 plate.py photo.jpg public/journey/platos/dish.webp 42,34,0.915 # move or shrink the circle
+   ```
+   - Use only photos where `covered` is about 0.95 or more. A plate cut off by the photo's edge leaves a straight side.
+   - Look at every result. A white tablecloth or a ring of sauce can pull the rim fit off. Fix that with the override; do not trust the number alone.
+   - Good source photos show the whole plate from above or slightly tilted, with little hand in the frame.

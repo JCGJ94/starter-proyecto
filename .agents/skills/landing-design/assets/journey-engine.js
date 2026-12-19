@@ -63,6 +63,7 @@
          area: { x, y, w, h },               // free area in % of the IMAGE (not the viewport)
          areaMobile: { x, y, w, h },         // optional, for stillMobile
          transition: 'drop',                 // 'drop' | 'fade'
+         fade: 0.3,                          // viewport heights of scroll over which the stage fades in
          title,                              // optional heading of the stage
          items: [{ id, name, description, price, image, alt, cta: { label, href } }],
        },
@@ -121,6 +122,7 @@
     // Server-rendered fallback (no JS, crawlers): children marked data-lj-fallback stay in the
     // DOM but are hidden while the engine runs, and shown again by destroy().
     const FALLBACK = Array.prototype.filter.call(container.children, (n) => n.hasAttribute('data-lj-fallback'));
+    const PAGE_NODES = Array.prototype.slice.call(container.children);   // the page's own children: never removed
     FALLBACK.forEach((n) => { n.hidden = true; });
 
     // ---- tiny event bus ----
@@ -347,7 +349,7 @@
           }
         }
 
-        const stageOp = STAGE ? smooth((y - lastEnd) / Math.max(1, 0.12 * vh)) : 0;
+        const stageOp = STAGE ? smooth((y - lastEnd) / Math.max(1, (STAGE.fade ?? 0.3) * vh)) : 0;
 
         let veil = 0;
         for (let i = 0; i < N; i++) {
@@ -631,7 +633,7 @@
 
     // ---- helpers ----
     function teardown() {
-      Array.prototype.slice.call(container.children).forEach((n) => { if (FALLBACK.indexOf(n) < 0) n.remove(); });
+      Array.prototype.slice.call(container.children).forEach((n) => { if (PAGE_NODES.indexOf(n) < 0) n.remove(); });
       FALLBACK.forEach((n) => { n.hidden = false; });
       container.classList.remove('lj-root', 'lj-root--stacked');
       container.style.removeProperty('--lj-accent');

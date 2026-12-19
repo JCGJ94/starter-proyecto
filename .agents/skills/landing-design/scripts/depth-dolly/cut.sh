@@ -5,6 +5,7 @@
 #   VARIANT  desktop | mobile      CRF_D / CRF_M override the quality (default 26 / 27)
 #   L_CUT    log-zoom values where a new section starts (see the windows render.py prints)
 #   ID       one id per section: DEST/vid/ID.mp4 (ID-m.mp4 for mobile) and DEST/ID.webp
+#   STAGE=1  also write DEST/stage.webp (stage-m.webp): the last clip's actual last frame (route G)
 set -e
 R=$1; V=$2; O=$3; CUTSPEC=$4; IDS=($5)
 D=$R/$V; mkdir -p "$O/vid"
@@ -26,5 +27,10 @@ while [ $# -ge 2 ]; do
     -c:v libx264 -preset slow $Q -sc_threshold 0 -pix_fmt yuv420p $TAG -movflags +faststart "$O/vid/$id$SUF.mp4"
   ffmpeg -v error -y -i "$O/vid/$id$SUF.mp4" -frames:v 1 -vf "$TORGB" -c:v libwebp -quality 85 "$O/$id$SUF.webp"
   echo "$id$SUF: frames $a-$b, $(du -k "$O/vid/$id$SUF.mp4" | cut -f1) KB, poster $(du -k "$O/$id$SUF.webp" | cut -f1) KB"
+  last="$O/vid/$id$SUF.mp4"
   shift; k=$((k + 1))
 done
+if [ "${STAGE:-0}" = 1 ]; then
+  ffmpeg -v error -y -sseof -0.3 -i "$last" -update 1 -vf "$TORGB" -c:v libwebp -quality 90 "$O/stage$SUF.webp"
+  echo "stage$SUF: last frame of $(basename "$last")"
+fi

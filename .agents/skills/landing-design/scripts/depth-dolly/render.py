@@ -12,6 +12,7 @@ FPS = cfg.get('fps', 24)
 SPEED = cfg.get('speed', 0.16)          # log-zoom per second (constant perceived camera speed)
 B = cfg.get('overscan', 1.14)           # resting overscan, leaves room for incoming frames
 PAR = cfg.get('parallax', 0.85)         # 0 = flat zoom, 1 = full depth range
+GMAX = cfg.get('near_max', 2.6)         # largest magnification of a near pixel against its rest size
 frames = cfg['frames']
 n = len(frames)
 
@@ -53,8 +54,10 @@ def zpos(d):
     # relative inverse depth → depth, near 1, far 1/(1-PAR*0.85)
     return 1.0 / (1e-3 + (1 - PAR * 0.85) + d * PAR * 0.85)
 
-def render_frame(j, Lg, scale_out, fy):
-    """Frame j seen at global L, displayed at cover*scale_out, vertical anchor fy."""
+def render_frame(j, Lg, scale_out, fy, cam=(0.0, 0.0, 0.0)):
+    """Frame j seen at global L, displayed at cover*scale_out, vertical anchor fy.
+    cam = (sx, sy, roll): camera side/vertical shift in output pixels at the focus depth (near
+    things move more: parallax) and roll in radians around the output centre."""
     m = math.exp(Lg - L[j])
     F = VP_OUT[j] if m >= 1 else VP_IN[j]
     Z = zpos(deps[j])
@@ -63,15 +66,21 @@ def render_frame(j, Lg, scale_out, fy):
     # output pixel → rest coords r of frame j
     cover = max(OW / W, OH / H) * scale_out
     ys, xs = np.mgrid[0:OH, 0:OW].astype(np.float32)
+    sx, sy, roll = cam
+    if roll:
+        c, sn = math.cos(roll), math.sin(roll); dx, dy = xs - OW / 2, ys - OH / 2
+        xs, ys = OW / 2 + c * dx + sn * dy, OH / 2 - sn * dx + c * dy
     ox = (W - OW / cover) * 0.5; oy = (H - OH / cover) * fy
     rx = ox + xs / cover; ry = oy + ys / cover
+    hx, hy = sx / cover, sy / cover
     # rest coords r = F + g(x)(x - F), g = Z/(Z - t); solve for x by fixed-point iteration
     gF = m
     qx = (F[0] + (rx - F[0]) / gF).astype(np.float32); qy = (F[1] + (ry - F[1]) / gF).astype(np.float32)
     for _ in range(7):
         z = cv2.remap(Z, qx, qy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        g = z / np.maximum(z - t, z * 0.18)
-        qx = (F[0] + (rx - F[0]) / g).astype(np.float32); qy = (F[1] + (ry - F[1]) / g).astype(np.float32)
+        d = np.maximum(z - t, z / GMAX)   # cap how fast near things grow: past it they smear
+        g = z / d; par = (zf - t) / d   # par = 1 at the focus depth, more for nearer pixels
+        qx = (F[0] + (rx - F[0] + hx * par) / g).astype(np.float32); qy = (F[1] + (ry - F[1] + hy * par) / g).astype(np.float32)
     col = cv2.remap(imgs[j], qx, qy, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
     return col
 
@@ -89,21 +98,37 @@ def framing(Lg):
     return s, fy
 
 total = int(round(L_END / SPEED * FPS)) + 1
-timeline = []
-for k in range(total):
-    u = k / (total - 1)
-    Lg = L_END * u
-    s, fy = framing(Lg)
-    # active frame(s)
+SWAY = cfg.get('sway', [0.0, 0.0])   # camera drift amplitude, fraction of output width / height
+ROLL = math.radians(cfg.get('roll', 0.0))
+SHUTTER = cfg.get('shutter', 0.0)   # motion blur: fraction of one frame step (0.5 = 180° shutter)
+
+def camera(Lg):
+    # A slow, gimbal-like drift that is zero at both ends (hero and landing stay exact).
+    u = Lg / L_END; env = math.sin(math.pi * u) ** 0.7
+    return (SWAY[0] * OW * math.sin(2 * math.pi * 1.3 * u) * env,
+            SWAY[1] * OH * math.sin(2 * math.pi * 0.9 * u + 0.6) * env,
+            ROLL * math.sin(2 * math.pi * 1.1 * u + 1.2) * env)
+
+def composite(Lg):
+    s, fy = framing(Lg); cam = camera(Lg)
     j = 0
     while j < n - 1 and Lg > win[j][1]: j += 1
     if j < n - 1 and Lg >= win[j][0]:
         a, b = win[j]; al = smooth((Lg - a) / (b - a))
-        A = render_frame(j, Lg, B if (j + 1 == n - 1) else s, fy)
-        Bf = render_frame(j + 1, Lg, s, fy)
-        col = A * (1 - al) + Bf * al
+        A = render_frame(j, Lg, B if (j + 1 == n - 1) else s, fy, cam)
+        Bf = render_frame(j + 1, Lg, s, fy, cam)
+        return A * (1 - al) + Bf * al
+    return render_frame(j, Lg, s, fy, cam)
+
+step = L_END / (total - 1)
+timeline = []
+for k in range(total):
+    Lg = step * k
+    if SHUTTER > 0 and 0 < k < total - 1:
+        d = SHUTTER * step / 2
+        col = sum(composite(min(L_END, max(0, Lg + o))) for o in (-d, 0, d)) / 3
     else:
-        col = render_frame(j, Lg, s, fy)
+        col = composite(Lg)
     cv2.imwrite(os.path.join(out, f'{k:05d}.png'), np.clip(col, 0, 255).astype(np.uint8))
     timeline.append(round(Lg, 4))
     if k % 40 == 0: print(variant, k, '/', total, flush=True)

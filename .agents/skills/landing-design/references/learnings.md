@@ -118,3 +118,18 @@ Keep this file short: promoted entries can be collapsed to one line each once th
   Evidence: casa-de-ander A: reverse diff 13% → 3.2% after masking; B: currentTime 4.619 vs 4.629 s is one frame apart.
   Status: fixed in scripts/journey-qa.mjs
 
+- 2026-12-19 · benchmark casa-de-ander B4 · depth dolly camera and stage
+  Defect: three problems.
+  - B2's camera moved only forward, so it read as a zoom.
+  - Objects the camera passed close to smeared into streaks.
+  - The journey ended on an empty frame, and A's separate dish strip did better there.
+  Rule:
+  - Add sway, roll and motion blur (`render.py` options). Cap near magnification with `near_max`.
+  - End on the table and bring the dishes in as the stage, using rectified plate cut-outs (`plate.py`).
+  - The stage fades in over `stage.fade` (0.3 vh by default). At the old 0.12 vh the panel appeared in one step.
+  Evidence:
+  - `journey-qa.mjs`: before the change, 1 jump at the stage handoff (13.9% in one step on desktop, 16.2% on mobile). After it, 0 jumps.
+  - `compare` against A: 0/0 jumps. Median change per step 9.4% (A) vs 8.1% (B4).
+  - Side-by-side films of A and B4.
+  Status: fixed in assets/journey-engine.js and scripts/depth-dolly/
+
