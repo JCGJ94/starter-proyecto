@@ -20,6 +20,8 @@ imgs, deps = [], []
 for f in frames:
     im = cv2.imread(f['image'], cv2.IMREAD_COLOR).astype(np.float32)
     d = cv2.imread(f['depth'], cv2.IMREAD_UNCHANGED).astype(np.float32) / 65535
+    if d.shape[:2] != im.shape[:2]:   # depth computed on a smaller copy (e.g. before upscale.py)
+        d = cv2.resize(d, (im.shape[1], im.shape[0]), interpolation=cv2.INTER_LINEAR)
     d = cv2.GaussianBlur(d, (0, 0), 2)
     d = cv2.dilate(d, np.ones((7, 7), np.uint8))  # foreground edges win: fewer halos
     imgs.append(im); deps.append(d)
@@ -104,7 +106,7 @@ SHUTTER = cfg.get('shutter', 0.0)   # motion blur: fraction of one frame step (0
 
 def camera(Lg):
     # A slow, gimbal-like drift that is zero at both ends (hero and landing stay exact).
-    u = Lg / L_END; env = math.sin(math.pi * u) ** 0.7
+    u = Lg / L_END; env = max(0.0, math.sin(math.pi * min(1.0, max(0.0, u)))) ** 0.7
     return (SWAY[0] * OW * math.sin(2 * math.pi * 1.3 * u) * env,
             SWAY[1] * OH * math.sin(2 * math.pi * 0.9 * u + 0.6) * env,
             ROLL * math.sin(2 * math.pi * 1.1 * u + 1.2) * env)

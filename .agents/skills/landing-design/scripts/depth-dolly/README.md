@@ -30,6 +30,8 @@ Benchmarked on casa-de-ander, 2026-12-19, against a WebGL zoom over the same key
    python3 align.py k01.png k02.png   # {"scale": 1.37, "cx": 771, "cy": 510, "inliers": 96, ...}
    ```
    Trust it at 30 inliers or more. Below that, measure by hand (a door's width in both frames), overlay frame B scaled into frame A to check, and write the values in the config.
+3b. **Upscale the keyframes** the camera magnifies (free, local, faithful): `python3 upscale.py realesr-general-x4v3.pth k01.png up/k01.png 2 0.75` (Real-ESRGAN compact model, BSD-3, run with onnxruntime; no PyTorch). 2× plus a 25% bicubic mix: sharper at the deepest zoom without invented texture (mean difference 3/255 once reduced back). Keep the depth maps from the originals: `render.py` resizes them. Measure pairs on the originals and multiply the targets by the scale.
+   Drop keyframes that do not move the camera (pair scale within ±0.05 of 1). Fusing two near-identical views with the furniture moved is pure ghosting and a sideways tug; compose the neighbours' measurements instead.
 4. **Config** (`casa.json`):
    ```json
    { "fps": 24, "speed": 0.16, "overscan": 1.14, "parallax": 0.85, "hero_fy": 0.0, "hero_settle": 0.3,
@@ -65,7 +67,8 @@ Benchmarked on casa-de-ander, 2026-12-19, against a WebGL zoom over the same key
    - Give each scene's `scroll` in proportion to the log-zoom it covers, and shorten the hero.
    - A closing scene with no copy (silent) lets what follows arrive on a clear frame.
    - Then run `scripts/journey-qa.mjs`.
-8. **Things on the last frame (optional).** For a restaurant, the camera can end on the table and the dishes arrive there as the engine's stage (`transition: 'drop'`). Cut each dish photo to a top-down plate with alpha:
+8. **A dish track (optional).** With `stage.track`, the dishes advance with the scroll along the table: `python3 make-strip.py stage.webp mesa-larga.webp x 8` (and `stage-m.webp … y 8`) builds the long table from the last frame (mirrored tiles, so planks run on). Give each item its own `enter`. Cut dishes on a plain background with `cutout-flat.py` (all plates come out the same size).
+9. **Things on the last frame (optional).** For a restaurant, the camera can end on the table and the dishes arrive there as the engine's stage (`transition: 'drop'`). Cut each dish photo to a top-down plate with alpha:
    ```bash
    python3 plate.py photo.jpg public/journey/platos/dish.webp            # prints "covered"
    python3 plate.py photo.jpg public/journey/platos/dish.webp 42,34,0.915 # move or shrink the circle

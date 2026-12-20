@@ -65,7 +65,16 @@
          transition: 'drop',                 // 'drop' | 'fade'
          fade: 0.3,                          // viewport heights of scroll over which the stage fades in
          title,                              // optional heading of the stage
-         items: [{ id, name, description, price, image, alt, cta: { label, href } }],
+         items: [{ id, name, description, price, image, alt, cta: { label, href },
+                   enter }],                 // track mode: how this item arrives, scrubbed by the scroll:
+                                             // 'spin' 'drop' 'slam' 'rise' 'flip' 'bloom' 'swirl' 'glide' 'skid'
+                                             // 'settle' (default 'glide'); give each item its own
+         track: {                            // optional: items advance with the scroll (no clicks needed)
+           per: 0.8,                         // viewport heights of scroll per item
+           hold: 0.5,                        // scroll held on the last item before the page goes on
+           strip, stripMobile,               // optional long table image: its first part IS the still
+                                             // (same height as the still on desktop, same width on mobile)
+         },                                  // with track, `scroll` is computed and ignored
        },
      });
      journey.on('section', ({ index, id }) => {});
@@ -116,6 +125,9 @@
     const FOCUS = config.focus || { x: 50, y: 42 };
     const FOCUS_M = config.focusMobile || { x: 50, y: 46 };
     const STAGE = config.stage && config.stage.still ? config.stage : null;
+    const TRACK = STAGE && STAGE.track && (STAGE.items || []).length > 1 ? STAGE.track : null;
+    const TRACK_PER = TRACK ? (TRACK.per || 0.8) : 0;
+    const STAGE_FADE = STAGE ? (STAGE.fade ?? 0.3) : 0;
 
     injectCSS();
     container.classList.add('lj-root');
@@ -191,7 +203,9 @@
       const MAX_BYTES = (config.maxClipMB || 0) * 1048576;
       const CONNECTORS = config.connectors || [];
       const CONNECTORS_M = config.connectorsMobile || [];
-      const TAIL = STAGE ? (STAGE.scroll != null ? STAGE.scroll : 1) : (config.tail != null ? config.tail : 0.35);
+      const TAIL = STAGE
+        ? (TRACK ? STAGE_FADE + (STAGE.items.length - 1) * TRACK_PER + (TRACK.hold ?? 0.5) : (STAGE.scroll != null ? STAGE.scroll : 1))
+        : (config.tail != null ? config.tail : 0.35);
 
       // segment chain: dive0, conn0, dive1, ... diveN-1
       const SEGMENTS = [];
@@ -264,7 +278,12 @@
       if (STAGE) {
         const layer = el('div', 'lj-stagelayer');
         viewport.appendChild(layer);
-        stageApi = buildStage(layer, { stacked: false, objPos, posFor });
+        stageApi = buildStage(layer, { stacked: false, objPos, posFor,
+          // track mode: the buttons scroll the page to an item instead of switching it in place
+          scrollToItem: (k) => {
+            const top = containerTop() + SEGMENTS[NSEG - 1].end + (STAGE_FADE + k * TRACK_PER) * vh;
+            window.scrollTo({ top, behavior: mqReduce.matches ? 'auto' : 'smooth' });
+          } });
         stageApi.setActive(false);   // hidden stage must not take focus before it appears
       }
 
@@ -349,7 +368,7 @@
           }
         }
 
-        const stageOp = STAGE ? smooth((y - lastEnd) / Math.max(1, (STAGE.fade ?? 0.3) * vh)) : 0;
+        const stageOp = STAGE ? smooth((y - lastEnd) / Math.max(1, STAGE_FADE * vh)) : 0;
 
         let veil = 0;
         for (let i = 0; i < N; i++) {
@@ -399,6 +418,7 @@
             emit('stage', { active });
           }
           if (stageOp > 0 || yRaw > lastEnd - 2 * vh) stageApi.preload();
+          if (TRACK) stageApi.setProgress((y - lastEnd - STAGE_FADE * vh) / (TRACK_PER * vh));
         }
 
         if (progressFill) progressFill.style.transform = 'scaleX(' + clamp(y / (lastEnd || 1)).toFixed(4) + ')';
@@ -519,6 +539,9 @@
       box.setAttribute('aria-roledescription', 'carousel');
       box.setAttribute('aria-label', STAGE.title || 'Stage');
       box.dataset.transition = transition;
+      const track = TRACK && !opts.stacked;
+      const axis = () => (isMobile() ? 'y' : 'x');
+      if (track) box.dataset.track = axis();
 
       const media = el('div', 'lj-stage__media');
       const img = el('img', 'lj-stage__still');
@@ -526,6 +549,13 @@
       img.alt = STAGE.alt || ''; img.decoding = 'async';
       if (!opts.stacked) img.style.objectPosition = opts.objPos();
       media.appendChild(img);
+      let strip = null;
+      if (track && (TRACK.strip || TRACK.stripMobile)) {
+        strip = el('img', 'lj-stage__strip');
+        strip.alt = ''; strip.decoding = 'async'; strip.setAttribute('aria-hidden', 'true');
+        strip.dataset.src = (isMobile() && TRACK.stripMobile) ? TRACK.stripMobile : (TRACK.strip || TRACK.stripMobile);
+        media.appendChild(strip);
+      }
       const area = el('div', 'lj-stage__area');
       media.appendChild(area);
       box.appendChild(media);
@@ -557,10 +587,70 @@
       box.appendChild(panel);
       host.appendChild(box);
 
-      let index = -1, preloaded = false, active = false;
+      let index = -1, preloaded = false, active = false, progress = 0, pan = 0, cover = null;
       function preload() {
         if (preloaded) return; preloaded = true;
         itemEls.forEach((im) => { if (im.dataset.src) im.src = im.dataset.src; });
+        if (strip) strip.src = strip.dataset.src;
+      }
+      // Entrance of an arriving item; a = 1 one item away, 0 at rest. Scrubbed, so reversible.
+      const ENTER = {
+        glide: (a) => 'rotate(' + (a * 10) + 'deg)',
+        spin: (a) => 'rotate(' + (-a * 150) + 'deg) scale(' + (1 - 0.35 * a) + ')',
+        swirl: (a) => 'rotate(' + (a * 220) + 'deg) scale(' + (1 - 0.55 * a) + ')',
+        drop: (a) => 'translateY(' + (-a * 70) + '%) scale(' + (1 + 0.25 * a) + ')',
+        slam: (a) => 'scale(' + (1 + 0.6 * a) + ')',
+        rise: (a) => 'translateY(' + (a * 45) + '%) scale(' + (0.8 + 0.2 * (1 - a)) + ')',
+        flip: (a) => 'perspective(1000px) rotateY(' + (a * 85) + 'deg)',
+        bloom: (a) => 'scale(' + (0.5 + 0.5 * (1 - a)) + ')',
+        settle: (a) => 'scale(' + (1 + 0.3 * a) + ') rotate(' + (-a * 14) + 'deg)',
+        skid: (a, ax) => 'translate' + ax + '(' + (a * 35) + '%) rotate(' + (-a * 24) + 'deg)',
+      };
+      const BLUR = { bloom: 7, slam: 3, skid: 3, swirl: 2 };
+      // Track mode: the camera pans along the table; items sit on it, `pan` px apart.
+      function applyTrack() {
+        if (!track) return;
+        const p = clamp(progress, 0, items.length - 1);
+        const d = axis() === 'x' ? 'X' : 'Y';
+        if (strip && strip.naturalWidth) strip.style.transform = 'translate' + d + '(' + (-p * pan).toFixed(1) + 'px)';
+        itemEls.forEach((im, k) => {
+          const dk = k - p;
+          let t = 'translate' + d + '(' + (dk * pan).toFixed(1) + 'px)';
+          let blur = 0;
+          if (dk > 0.001) {                          // arriving: its own entrance
+            const a = smooth(dk);
+            const kind = ENTER[items[k].enter] ? items[k].enter : 'glide';
+            t += ' ' + ENTER[kind](+a.toFixed(4), d);
+            blur = (BLUR[kind] || 0) * a;
+          } else if (dk < -0.001) {                  // leaving: recede along the table
+            t += ' scale(' + (1 - 0.12 * clamp(-dk)).toFixed(4) + ')';
+          }
+          im.style.transform = t;
+          im.style.setProperty('--lj-item-blur', blur.toFixed(1) + 'px');
+          im.style.opacity = String(clamp(dk > 0 ? 1.15 - dk : 1 + 1.6 * dk));
+        });
+        const i = Math.round(p);
+        if (i !== index) show(i);
+        // the panel steps back while a dish arrives, so the entrance is not hidden behind it
+        panel.style.opacity = (0.2 + 0.8 * (1 - smooth(Math.abs(p - i) * 2.6))).toFixed(3);
+      }
+      function layoutStrip() {
+        if (!track || !cover) return;
+        const n = items.length, W = media.clientWidth, H = media.clientHeight;
+        const x = axis() === 'x';
+        box.dataset.track = axis();
+        if (strip && strip.naturalWidth) {
+          // the strip starts exactly where the still is drawn, at the still's scale
+          const sh = x ? cover.dh : strip.naturalHeight * (cover.dw / strip.naturalWidth);
+          const sw = x ? strip.naturalWidth * (cover.dh / strip.naturalHeight) : cover.dw;
+          Object.assign(strip.style, { left: cover.ox + 'px', top: cover.oy + 'px', width: sw + 'px', height: sh + 'px' });
+          const room = x ? (sw + cover.ox - W) : (sh + cover.oy - H);
+          pan = Math.max(0, room) / (n - 1);
+          img.style.opacity = '0';
+        } else {
+          pan = (x ? W : H) * 0.75;   // no strip: items glide over a fixed table
+        }
+        applyTrack();
       }
       function show(i) {
         if (!items.length) return;
@@ -579,7 +669,10 @@
         index = i;
         emit('item', { index: i, item: it });
       }
-      const go = (d) => show(index + d);
+      const go = (d) => {
+        if (track && opts.scrollToItem) { opts.scrollToItem(clamp(index + d, 0, items.length - 1)); return; }
+        show(index + d);
+      };
       prev.addEventListener('click', () => go(-1));
       next.addEventListener('click', () => go(1));
       box.addEventListener('keydown', (e) => {
@@ -589,7 +682,7 @@
       let px = null;
       area.addEventListener('pointerdown', (e) => { px = e.clientX; });
       area.addEventListener('pointerup', (e) => {
-        if (px == null) return; const dx = e.clientX - px; px = null;
+        if (px == null || track) return; const dx = e.clientX - px; px = null;
         if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
       });
 
@@ -612,13 +705,17 @@
           left: (ox + dw * a.x / 100) + 'px', top: (oy + dh * a.y / 100) + 'px',
           width: (dw * a.w / 100) + 'px', height: (dh * a.h / 100) + 'px',
         });
+        cover = { ox, oy, dw, dh };
+        layoutStrip();
       }
       img.addEventListener('load', layoutArea);
+      if (strip) strip.addEventListener('load', layoutStrip);
 
       show(0);
       return {
         preload,
         layout: layoutArea,
+        setProgress(p) { if (p === progress) return; progress = p; applyTrack(); },
         setOpacity(op) { box.style.opacity = op; box.classList.toggle('is-visible', op > 0.999); },
         setActive(on) {
           active = on;
@@ -704,7 +801,10 @@
 .lj-stage__area{position:absolute;touch-action:pan-y;}
 .lj-stage__item{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .35s ease,transform .45s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 18px 18px rgb(0 0 0 / .28));}
 .lj-stage[data-transition="drop"] .lj-stage__item{transform:translateY(-6%) scale(1.03);}
-.lj-stage__item.is-current{opacity:1;transform:none !important;}
+.lj-stage:not([data-track]) .lj-stage__item.is-current{opacity:1;transform:none !important;}
+.lj-stage__strip{position:absolute;max-width:none;will-change:transform;}
+.lj-stage[data-track] .lj-stage__area{overflow:visible;}
+.lj-stage[data-track] .lj-stage__item{transition:none;will-change:transform,opacity;filter:blur(var(--lj-item-blur,0px)) var(--lj-item-shadow,drop-shadow(0 18px 18px rgb(0 0 0 / .28)));}
 .lj-stage:not(.is-active) .lj-stage__item{opacity:0;}
 .lj-stage__panel{position:absolute;left:clamp(20px,5vw,72px);bottom:clamp(24px,8vh,72px);width:min(40vw,420px);padding:22px 24px;border-radius:var(--lj-radius);background:color-mix(in srgb,var(--lj-canvas) 92%,transparent);border:1px solid var(--lj-border);}
 .lj-stage__title{font-family:var(--lj-font-display);font-size:clamp(1.4rem,2.4vw,2rem);margin:0 0 12px;}

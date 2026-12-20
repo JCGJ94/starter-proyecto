@@ -139,3 +139,20 @@ Keep this file short: promoted entries can be collapsed to one line each once th
   Evidence: 4 of 6 posts gave usable dishes. Pulpo and entrecot were left out: the plate leaves the frame in every frame of the reel. `/b` stage with 8 dishes; journey-qa 0 jumps.
   Status: fixed in scripts/depth-dolly/plate-ellipse.py
 
+- 2026-12-20 · benchmark casa-de-ander B7 · pixelation, sideways tugs, dish stage
+  Defect: four things the project owner saw on an iPhone.
+  - The image pixelated at the deepest zoom: keyframes of 1536 px were magnified up to 2×.
+  - Some dissolves pulled sideways: three of the eight pairs did not advance (×1.0) and had the furniture moved; another pair's manual target was 20 px off.
+  - The dishes did not advance with the scroll, the plate filled the screen, and some cut-outs were broken.
+  - Every dish arrived the same way.
+  Rule:
+  - Upscale keyframes 2× with `upscale.py` before rendering.
+  - Drop non-advancing keyframes and align the first pair on a shared fixed feature (the door frame).
+  - `stage.track` with a long table strip, plates cut out at one size, and a distinct `enter` per item. The panel steps back while an item arrives.
+  - Clean the dish photos with an image model under strict rules (same plate, food and arrangement; only view, light, sharpness and removing hands or icons), with every result shown next to the original.
+  Evidence:
+  - Sideways motion (`lateral.py`, flow): max jerk 9.1 → 5.4 px on desktop, 4.6 → 2.7 px on mobile; p95 0.13 → 0.06 px.
+  - journey-qa: 0 FAIL, 0 jumps.
+  - Clips 6.2 MB desktop / 5.1 MB mobile at CRF 27/28: same as CRF 24 at 1:1.
+  Status: fixed in assets/journey-engine.js and scripts/depth-dolly/
+
