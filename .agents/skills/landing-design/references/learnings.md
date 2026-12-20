@@ -133,3 +133,9 @@ Keep this file short: promoted entries can be collapsed to one line each once th
   - Side-by-side films of A and B4.
   Status: fixed in assets/journey-engine.js and scripts/depth-dolly/
 
+- 2026-12-20 · benchmark casa-de-ander · dish cut-outs from Instagram
+  Defect: `plate.py` found no rim on a grey plate or a black pan. Reel thumbnails carry a baked-in play icon over the food and are 640 px. A circular alpha clipped a heaped salad and the bowls of a board.
+  Rule: use photo posts at 1080 px, or a frame of the reel; give a rough rim ellipse to `plate-ellipse.py`; add bowls or heaped food to the alpha as their own shapes. Leave out a dish whose plate is cut off in every frame.
+  Evidence: 4 of 6 posts gave usable dishes. Pulpo and entrecot were left out: the plate leaves the frame in every frame of the reel. `/b` stage with 8 dishes; journey-qa 0 jumps.
+  Status: fixed in scripts/depth-dolly/plate-ellipse.py
+

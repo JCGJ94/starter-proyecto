@@ -73,3 +73,6 @@ Benchmarked on casa-de-ander, 2026-12-19, against a WebGL zoom over the same key
    - Use only photos where `covered` is about 0.95 or more. A plate cut off by the photo's edge leaves a straight side.
    - Look at every result. A white tablecloth or a ring of sauce can pull the rim fit off. Fix that with the override; do not trust the number alone.
    - Good source photos show the whole plate from above or slightly tilted, with little hand in the frame.
+   - Plates without a white rim (grey stoneware, a black pan), or a white plate on a white table: `python3 plate-ellipse.py photo.jpg out.png cx,cy,w,h,angle` with a rough ellipse of the rim. It refines the ellipse on edges.
+   - Videos (reels) often show the dish better than their thumbnails: pick the frame with the whole plate (`ffmpeg -ss T -i reel.mp4 -frames:v 1 f.png`). Thumbnails of reels carry a play icon baked in.
+   - Food piled above the rim (salads) or bowls standing on a board get clipped by a circular alpha. Add their shapes to the alpha (an ellipse per bowl) rather than growing the circle over the background.
