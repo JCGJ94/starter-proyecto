@@ -1,4 +1,4 @@
-# render.py CONFIG.json OUTDIR VARIANT(desktop|mobile)
+# render.py CONFIG.json OUTDIR VARIANT (desktop… or mobile…)   env: SIZE=WxH, ONLY=<frame index>
 # Part of landing-design (scripts/depth-dolly/README.md).
 # One continuous camera move through still keyframes, with depth parallax (3D dolly) and
 # dissolves placed where consecutive keyframes actually line up. Writes OUTDIR/VARIANT/%05d.png
@@ -7,7 +7,10 @@ import sys, json, os, math, numpy as np, cv2
 
 cfg = json.load(open(sys.argv[1])); out = os.path.join(sys.argv[2], sys.argv[3]); variant = sys.argv[3]
 os.makedirs(out, exist_ok=True)
-OW, OH = (1280, 720) if variant == 'desktop' else (720, 1280)
+OW, OH = (1280, 720) if variant.startswith('desktop') else (720, 1280)
+if os.environ.get('SIZE'):            # e.g. SIZE=1920x1080 (large screens), or a hero still at 3840x2160
+    OW, OH = map(int, os.environ['SIZE'].split('x'))
+ONLY = os.environ.get('ONLY')          # ONLY=0: write just frame 0 (the hero still at any size)
 FPS = cfg.get('fps', 24)
 SPEED = cfg.get('speed', 0.16)          # log-zoom per second (constant perceived camera speed)
 B = cfg.get('overscan', 1.14)           # resting overscan, leaves room for incoming frames
@@ -124,7 +127,7 @@ def composite(Lg):
 
 step = L_END / (total - 1)
 timeline = []
-for k in range(total):
+for k in (range(total) if ONLY is None else [int(ONLY)]):
     Lg = step * k
     if SHUTTER > 0 and 0 < k < total - 1:
         d = SHUTTER * step / 2
@@ -134,5 +137,6 @@ for k in range(total):
     cv2.imwrite(os.path.join(out, f'{k:05d}.png'), np.clip(col, 0, 255).astype(np.uint8))
     timeline.append(round(Lg, 4))
     if k % 40 == 0: print(variant, k, '/', total, flush=True)
+if ONLY is not None: sys.exit(0)
 json.dump({'L': timeline, 'stations': L, 'windows': win, 'fps': FPS}, open(os.path.join(out, 'timeline.json'), 'w'))
 print('frames', total)

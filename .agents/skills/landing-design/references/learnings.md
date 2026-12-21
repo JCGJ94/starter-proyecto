@@ -156,3 +156,24 @@ Keep this file short: promoted entries can be collapsed to one line each once th
   - Clips 6.2 MB desktop / 5.1 MB mobile at CRF 27/28: same as CRF 24 at 1:1.
   Status: fixed in assets/journey-engine.js and scripts/depth-dolly/
 
+- 2026-12-21 · benchmark casa-de-ander B8 · 27" monitor and iPhone review of B7
+  Defect: on a 27" monitor (2560×1440) and an iPhone, the owner saw:
+  - the hero pixelated (a 1280×720 clip starting 2× zoomed);
+  - facade → room dissolved two different places (the "approach" frame was re-imagined, with planters moved), so it distorted;
+  - salon → table was too long;
+  - the first dish arrived see-through;
+  - a panning table strip read as a sheet over the table;
+  - on iPhone the dishes showed as white boxes;
+  - the scroll seemed to stall.
+  Causes found:
+  - `upscale.py` cast to uint8 without clipping: bicubic overshoot wrapped (white 256 → 0), leaving cyan and magenta fringes on every upscaled keyframe;
+  - track items sat inside the stage media, so the media fade made them translucent;
+  - per-frame `filter: blur() drop-shadow()` on transformed items (blank on iOS Safari, and a repaint every frame).
+  Rule:
+  - Make the next frame an EDIT of a crop of the previous one: crop around the door, then ask the image model to restore detail without moving anything and change only what is seen through the door. SIFT then matches it at scale 1.0 with 595 inliers, and the dissolve is invisible.
+  - Paste the new doorway back into the hero, so both frames agree.
+  - Hero at rest is a 4K still of frame 0 (`stillSet`). Desktop clips are 1080p with a keyframe every 4 frames (CRF 30 looks the same as CRF 27 at 1:1).
+  - Track items: no CSS filter (bake shadows with `plate-shadow.py`), solid opacity on screen, the first item slides in during the stage fade, only the table image fades.
+  Evidence: journey-qa pacing p95 33.4 → 16.8 ms desktop, 33.3 → 16.7 ms mobile; 0 jumps; sideways jerk max 0.85 px at 1920 (was 5.4 at 1280); desktop video 9.3 MB, mobile 4.8 MB.
+  Status: fixed in assets/journey-engine.js and scripts/depth-dolly/ (upscale, render SIZE/ONLY, cut GOP, plate-shadow)
+

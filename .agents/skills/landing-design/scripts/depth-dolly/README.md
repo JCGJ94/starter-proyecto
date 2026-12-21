@@ -53,11 +53,14 @@ Benchmarked on casa-de-ander, 2026-12-19, against a WebGL zoom over the same key
    ```bash
    python3 render.py casa.json out desktop    # 1280×720
    python3 render.py casa.json out mobile     # 720×1280
+   SIZE=1920x1080 python3 render.py casa.json out desktop          # large screens
+   SIZE=3840x2160 ONLY=0 python3 render.py casa.json hero desktop  # 4K hero still = frame 0
    ```
+   Give the first section `stillSet` (and `stillSetMobile`) from the frame-0 still at 1920/2560/3840: the engine keeps it on top of the clip while the page is at rest, so the hero is as sharp as the screen.
    Look at a contact sheet before going on. Doubled outlines during a dissolve mean the pair measurement is wrong.
 6. **Cut into sections and encode.** Clips share their seam frame, so the engine's seams are exact (`connectors: null`, small `crossfade`). Pick the cut points from the printed windows, one per chapter boundary:
    ```bash
-   bash cut.sh out desktop public/journey "0.80 1.10 1.40" "facade door room table"
+   GOP_D=4 CRF_D=30 bash cut.sh out desktop public/journey "0.80 1.10 1.40" "facade door room table"
    bash cut.sh out mobile  public/journey "0.80 1.10 1.40" "facade door room table"
    ```
    - `STAGE=1 bash cut.sh …` also writes `stage.webp` (or `stage-m.webp`) from the last clip's true last frame, so a stage over that frame starts with no seam.
@@ -67,7 +70,7 @@ Benchmarked on casa-de-ander, 2026-12-19, against a WebGL zoom over the same key
    - Give each scene's `scroll` in proportion to the log-zoom it covers, and shorten the hero.
    - A closing scene with no copy (silent) lets what follows arrive on a clear frame.
    - Then run `scripts/journey-qa.mjs`.
-8. **A dish track (optional).** With `stage.track`, the dishes advance with the scroll along the table: `python3 make-strip.py stage.webp mesa-larga.webp x 8` (and `stage-m.webp … y 8`) builds the long table from the last frame (mirrored tiles, so planks run on). Give each item its own `enter`. Cut dishes on a plain background with `cutout-flat.py` (all plates come out the same size).
+8. **A dish track (optional).** With `stage.track`, the dishes advance with the scroll along the table: `python3 make-strip.py stage.webp mesa-larga.webp x 8` (and `stage-m.webp … y 8`) builds the long table from the last frame (mirrored tiles, so planks run on). Give each item its own `enter`. Cut dishes on a plain background with `cutout-flat.py` (all plates come out the same size), then bake their shadow with `python3 plate-shadow.py cut.png platos/id.webp 1024`: track items get no CSS filter (iOS Safari can paint an item with an animated `filter` as a white box). Leave `strip` out to keep the table still; only the dishes move.
 9. **Things on the last frame (optional).** For a restaurant, the camera can end on the table and the dishes arrive there as the engine's stage (`transition: 'drop'`). Cut each dish photo to a top-down plate with alpha:
    ```bash
    python3 plate.py photo.jpg public/journey/platos/dish.webp            # prints "covered"

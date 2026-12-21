@@ -47,6 +47,9 @@
                  prev: 'Previous', next: 'Next', of: 'of' },
        sections: [
          { id, label, accent, still, stillMobile, clip, clipMobile, alt,
+           stillSet, stillSetMobile, // optional srcset of the still ('a-1920.webp 1920w, …'). On the
+                                 // first section it stays on top of the clip while the page is at
+                                 // rest, so the hero is as sharp as the screen (4K stills, 1080p clips)
            scroll: 1.6,          // optional: more scroll = longer dwell in this scene
            linger: 0.45,         // optional 0..0.6: camera settles mid-scene, seams untouched
            eyebrow, title, body, tags: [],
@@ -68,12 +71,15 @@
          items: [{ id, name, description, price, image, alt, cta: { label, href },
                    enter }],                 // track mode: how this item arrives, scrubbed by the scroll:
                                              // 'spin' 'drop' 'slam' 'rise' 'flip' 'bloom' 'swirl' 'glide' 'skid'
-                                             // 'settle' (default 'glide'); give each item its own
+                                             // 'settle' (default 'glide'); give each item its own.
+                                             // Items get no CSS filter in track mode: bake the shadow
+                                             // into the image (scripts/depth-dolly/plate-shadow.py)
          track: {                            // optional: items advance with the scroll (no clicks needed)
            per: 0.8,                         // viewport heights of scroll per item
            hold: 0.5,                        // scroll held on the last item before the page goes on
-           strip, stripMobile,               // optional long table image: its first part IS the still
-                                             // (same height as the still on desktop, same width on mobile)
+           strip, stripMobile,               // optional long table that pans with the items. Leave it out
+                                             // to keep the table still and move only the items (reads as
+                                             // one surface; a panning strip reads as a sheet over it)
          },                                  // with track, `scroll` is computed and ignored
        },
      });
@@ -211,6 +217,7 @@
       const SEGMENTS = [];
       SECTIONS.forEach((s, i) => {
         const dive = { kind: 'dive', si: i, clip: s.clip, clipM: s.clipMobile, still: s.still, stillM: s.stillMobile,
+          set: s.stillSet, setM: s.stillSetMobile,
           accent: s.accent, w: s.scroll || DIVE_W, linger: Math.min(0.6, s.linger || 0) };
         SEGMENTS.push(dive); s._seg = dive;
         if (i < N - 1 && CONNECTORS[i]) {
@@ -251,6 +258,8 @@
         const scene = el('div', 'lj-scene');
         const img = el('img', 'lj-scene__still'); img.alt = ''; img.decoding = 'async';
         const poster = (isMobile() && s.stillM) ? s.stillM : s.still;
+        const set = (isMobile() && s.setM) ? s.setM : s.set;
+        if (set) { img.srcset = set; img.sizes = '100vw'; }
         if (poster) img.src = poster;
         scene.appendChild(img); stageEl.appendChild(scene);
         Object.assign(s, { el: scene, img, video: null, url: null, hasClip: false, loading: false,
@@ -345,6 +354,8 @@
         if (destroyed) return;
         const yRaw = -container.getBoundingClientRect().top;
         const y = clamp(yRaw, 0, maxY);
+        // at rest on the hero, the full-resolution still covers the clip's first frame
+        if (SEGMENTS[0].el && (SEGMENTS[0].set || SEGMENTS[0].setM)) SEGMENTS[0].el.classList.toggle('is-rest', y < 2);
         const fade = Math.max(1, CROSSFADE * vh);
         const lastEnd = SEGMENTS[NSEG - 1].end;
         let ci = 0;
@@ -418,7 +429,11 @@
             emit('stage', { active });
           }
           if (stageOp > 0 || yRaw > lastEnd - 2 * vh) stageApi.preload();
-          if (TRACK) stageApi.setProgress((y - lastEnd - STAGE_FADE * vh) / (TRACK_PER * vh));
+          if (TRACK) {
+            // during the fade the first item slides in from off screen (-1 → 0), solid all the way
+            const f = STAGE_FADE > 0 ? (y - lastEnd) / (STAGE_FADE * vh) : 1;
+            stageApi.setProgress(f < 1 ? f - 1 : (y - lastEnd - STAGE_FADE * vh) / (TRACK_PER * vh));
+          }
         }
 
         if (progressFill) progressFill.style.transform = 'scaleX(' + clamp(y / (lastEnd || 1)).toFixed(4) + ')';
@@ -587,7 +602,7 @@
       box.appendChild(panel);
       host.appendChild(box);
 
-      let index = -1, preloaded = false, active = false, progress = 0, pan = 0, cover = null;
+      let index = -1, preloaded = false, active = false, progress = 0, pan = 0, cover = null, fadeOp = 1;
       function preload() {
         if (preloaded) return; preloaded = true;
         itemEls.forEach((im) => { if (im.dataset.src) im.src = im.dataset.src; });
@@ -606,33 +621,30 @@
         settle: (a) => 'scale(' + (1 + 0.3 * a) + ') rotate(' + (-a * 14) + 'deg)',
         skid: (a, ax) => 'translate' + ax + '(' + (a * 35) + '%) rotate(' + (-a * 24) + 'deg)',
       };
-      const BLUR = { bloom: 7, slam: 3, skid: 3, swirl: 2 };
       // Track mode: the camera pans along the table; items sit on it, `pan` px apart.
       function applyTrack() {
         if (!track) return;
-        const p = clamp(progress, 0, items.length - 1);
+        const p = clamp(progress, -1, items.length - 1);
         const d = axis() === 'x' ? 'X' : 'Y';
         if (strip && strip.naturalWidth) strip.style.transform = 'translate' + d + '(' + (-p * pan).toFixed(1) + 'px)';
         itemEls.forEach((im, k) => {
           const dk = k - p;
           let t = 'translate' + d + '(' + (dk * pan).toFixed(1) + 'px)';
-          let blur = 0;
           if (dk > 0.001) {                          // arriving: its own entrance
             const a = smooth(dk);
             const kind = ENTER[items[k].enter] ? items[k].enter : 'glide';
             t += ' ' + ENTER[kind](+a.toFixed(4), d);
-            blur = (BLUR[kind] || 0) * a;
           } else if (dk < -0.001) {                  // leaving: recede along the table
             t += ' scale(' + (1 - 0.12 * clamp(-dk)).toFixed(4) + ')';
           }
           im.style.transform = t;
-          im.style.setProperty('--lj-item-blur', blur.toFixed(1) + 'px');
-          im.style.opacity = String(clamp(dk > 0 ? 1.15 - dk : 1 + 1.6 * dk));
+          // solid while on screen: a see-through dish reads as a ghost. Only the far ones are hidden.
+          im.style.opacity = String(clamp((1.6 - Math.abs(dk)) / 0.3));
         });
-        const i = Math.round(p);
+        const i = Math.max(0, Math.round(p));
         if (i !== index) show(i);
         // the panel steps back while a dish arrives, so the entrance is not hidden behind it
-        panel.style.opacity = (0.2 + 0.8 * (1 - smooth(Math.abs(p - i) * 2.6))).toFixed(3);
+        panel.style.opacity = (fadeOp * (0.2 + 0.8 * (1 - smooth(Math.abs(p - i) * 2.6)))).toFixed(3);
       }
       function layoutStrip() {
         if (!track || !cover) return;
@@ -648,7 +660,7 @@
           pan = Math.max(0, room) / (n - 1);
           img.style.opacity = '0';
         } else {
-          pan = (x ? W : H) * 0.75;   // no strip: items glide over a fixed table
+          pan = x ? W * 0.75 : H;     // no strip: items glide over a fixed table, one in view at rest
         }
         applyTrack();
       }
@@ -716,7 +728,15 @@
         preload,
         layout: layoutArea,
         setProgress(p) { if (p === progress) return; progress = p; applyTrack(); },
-        setOpacity(op) { box.style.opacity = op; box.classList.toggle('is-visible', op > 0.999); },
+        setOpacity(op) {
+          box.classList.toggle('is-visible', op > 0.999);
+          if (!track) { box.style.opacity = op; return; }
+          // track: the table and the panel fade in; the items never do (they slide in solid)
+          box.style.opacity = op > 0 ? '1' : '0';
+          // the items live inside media: fade only the table images under them
+          img.style.opacity = (strip && strip.naturalWidth) ? 0 : op; if (strip) strip.style.opacity = op;
+          fadeOp = op; applyTrack();
+        },
         setActive(on) {
           active = on;
           box.classList.toggle('is-active', on);
@@ -763,6 +783,7 @@
 .lj-scene{position:absolute;inset:0;opacity:0;overflow:hidden;will-change:opacity;}
 .lj-scene__still,.lj-scene__video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
 .lj-scene__still{will-change:transform;} .lj-scene.has-clip .lj-scene__still{opacity:0;} .lj-scene__video{z-index:1;}
+.lj-scene.is-rest .lj-scene__still{opacity:1;z-index:2;}
 .lj-copylayer{position:absolute;inset:0;z-index:30;pointer-events:none;}
 .lj-copylayer::before{content:"";position:absolute;inset:0;width:min(58vw,780px);opacity:var(--lj-veil,1);
   background:linear-gradient(90deg,var(--lj-canvas) 0%,color-mix(in srgb,var(--lj-canvas) 70%,transparent) 45%,transparent 100%);}
@@ -804,7 +825,7 @@
 .lj-stage:not([data-track]) .lj-stage__item.is-current{opacity:1;transform:none !important;}
 .lj-stage__strip{position:absolute;max-width:none;will-change:transform;}
 .lj-stage[data-track] .lj-stage__area{overflow:visible;}
-.lj-stage[data-track] .lj-stage__item{transition:none;will-change:transform,opacity;filter:blur(var(--lj-item-blur,0px)) var(--lj-item-shadow,drop-shadow(0 18px 18px rgb(0 0 0 / .28)));}
+.lj-stage[data-track] .lj-stage__item{transition:none;will-change:transform;filter:none;}
 .lj-stage:not(.is-active) .lj-stage__item{opacity:0;}
 .lj-stage__panel{position:absolute;left:clamp(20px,5vw,72px);bottom:clamp(24px,8vh,72px);width:min(40vw,420px);padding:22px 24px;border-radius:var(--lj-radius);background:color-mix(in srgb,var(--lj-canvas) 92%,transparent);border:1px solid var(--lj-border);}
 .lj-stage__title{font-family:var(--lj-font-display);font-size:clamp(1.4rem,2.4vw,2rem);margin:0 0 12px;}

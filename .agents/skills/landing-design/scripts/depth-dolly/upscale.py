@@ -67,5 +67,7 @@ res = np.clip(out, 0, 1)[:, :, ::-1] * 255
 res = cv2.resize(res, (int(W * s), int(H * s)), interpolation=cv2.INTER_AREA)
 bic = cv2.resize(img[:, :, ::-1] * 255, (int(W * s), int(H * s)), interpolation=cv2.INTER_CUBIC)
 res = mix * res + (1 - mix) * bic
-cv2.imwrite(sys.argv[3], res.round().astype(np.uint8))
+# clip before the cast: bicubic overshoots past 0-255 at hard edges, and uint8 would wrap them
+# (white 256 → 0: cyan and magenta fringes)
+cv2.imwrite(sys.argv[3], np.clip(res.round(), 0, 255).astype(np.uint8))
 print(sys.argv[3], res.shape[1], res.shape[0])

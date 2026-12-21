@@ -2,7 +2,8 @@
 # cut.sh RENDER_DIR VARIANT DEST "L_CUT ..." "ID ..."
 # Split a rendered take (render.py) into section clips that share their seam frame, encode them
 # with the journey settings, and write each clip's first frame as its poster (colour-converted).
-#   VARIANT  desktop | mobile      CRF_D / CRF_M override the quality (default 26 / 27)
+#   VARIANT  desktop | mobile      CRF_D / CRF_M override the quality (default 26 / 27);
+#            GOP_D / GOP_M the keyframe interval (default 8 / 4; lower = smoother scrubbing, bigger)
 #   L_CUT    log-zoom values where a new section starts (see the windows render.py prints)
 #   ID       one id per section: DEST/vid/ID.mp4 (ID-m.mp4 for mobile) and DEST/ID.webp
 #   STAGE=1  also write DEST/stage.webp (stage-m.webp): the last clip's actual last frame (route G)
@@ -12,8 +13,8 @@ D=$R/$V; mkdir -p "$O/vid"
 TAG="-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv"
 CONV="scale=out_color_matrix=bt709:out_range=tv"
 TORGB="scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24"
-if [ "$V" = desktop ]; then SUF=""; Q="-crf ${CRF_D:-26} -g 8 -keyint_min 8"; SH="unsharp=5:5:0.8:5:5:0.0"
-else SUF="-m"; Q="-crf ${CRF_M:-27} -g 4 -keyint_min 4"; SH="unsharp=5:5:0.6:5:5:0.0"; fi
+if [ "$V" = desktop ]; then SUF=""; Q="-crf ${CRF_D:-26} -g ${GOP_D:-8} -keyint_min ${GOP_D:-8}"; SH="unsharp=5:5:0.8:5:5:0.0"
+else SUF="-m"; Q="-crf ${CRF_M:-27} -g ${GOP_M:-4} -keyint_min ${GOP_M:-4}"; SH="unsharp=5:5:0.6:5:5:0.0"; fi
 FPS=$(python3 -c "import json;print(json.load(open('$D/timeline.json'))['fps'])")
 CUTS=$(python3 -c "
 import json;L=json.load(open('$D/timeline.json'))['L'];n=len(L)
