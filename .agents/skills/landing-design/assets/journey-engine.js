@@ -68,11 +68,17 @@
          transition: 'drop',                 // 'drop' | 'fade'
          fade: 0.3,                          // viewport heights of scroll over which the stage fades in
          title,                              // optional heading of the stage
+         wordReveal: false,                  // track mode: name and description arrive word by word
          items: [{ id, name, description, price, image, alt, cta: { label, href },
                    enter }],                 // track mode: how this item arrives, scrubbed by the scroll:
                                              // 'spin' 'drop' 'slam' 'rise' 'flip' 'bloom' 'swirl' 'glide' 'skid'
                                              // 'settle' (default 'glide'); give each item its own.
                                              // Items get no CSS filter in track mode: bake the shadow
+                                             // moment: what happens while it rests (scrubbed): 'sheen'
+                                             // (a light sweep), 'steam' (soft puffs), 'bounce' (lands
+                                             // with a hop), 'tilt', 'turn', or 'parts' with parts: [url]
+                                             // (layers, same square canvas as image, dropped one by one
+                                             // onto it: image is then the dish without those parts)
                                              // into the image (scripts/depth-dolly/plate-shadow.py)
          track: {                            // optional: items advance with the scroll (no clicks needed)
            per: 0.8,                         // viewport heights of scroll per item
@@ -581,6 +587,25 @@
         im.setAttribute('aria-hidden', 'true');
         area.appendChild(im); return im;
       });
+      // Track mode: each item's moment layer moves with it (parts, sheen, steam). No CSS filters:
+      // iOS Safari can paint a transformed, filtered layer as a blank box.
+      const fxEls = items.map((it) => {
+        if (!track || !(it.moment || (it.parts && it.parts.length))) return null;
+        const fx = el('div', 'lj-stage__fx'); fx.setAttribute('aria-hidden', 'true');
+        fx.parts = (it.parts || []).map((u) => { const pi = el('img', 'lj-stage__part'); pi.alt = ''; pi.decoding = 'async'; pi.dataset.src = u; fx.appendChild(pi); return pi; });
+        if (it.moment === 'sheen') {
+          fx.sheen = el('div', 'lj-stage__sheen');
+          const m = 'url("' + it.image + '")';
+          fx.sheen.style.webkitMaskImage = m; fx.sheen.style.maskImage = m;
+          fx.appendChild(fx.sheen);
+        }
+        if (it.moment === 'steam') {
+          fx.steam = el('div', 'lj-stage__steam');
+          for (let j = 0; j < 4; j++) fx.steam.appendChild(el('span'));
+          fx.appendChild(fx.steam);
+        }
+        area.appendChild(fx); return fx;
+      });
 
       const panel = el('div', 'lj-stage__panel');
       if (STAGE.title) panel.appendChild(el('h' + HL, 'lj-stage__title', STAGE.title));
@@ -602,10 +627,11 @@
       box.appendChild(panel);
       host.appendChild(box);
 
-      let index = -1, preloaded = false, active = false, progress = 0, pan = 0, cover = null, fadeOp = 1;
+      let index = -1, preloaded = false, active = false, progress = 0, pan = 0, cover = null, fadeOp = 1, words = [];
       function preload() {
         if (preloaded) return; preloaded = true;
         itemEls.forEach((im) => { if (im.dataset.src) im.src = im.dataset.src; });
+        fxEls.forEach((fx) => fx && fx.parts.forEach((pi) => { pi.src = pi.dataset.src; }));
         if (strip) strip.src = strip.dataset.src;
       }
       // Entrance of an arriving item; a = 1 one item away, 0 at rest. Scrubbed, so reversible.
@@ -621,6 +647,35 @@
         settle: (a) => 'scale(' + (1 + 0.3 * a) + ') rotate(' + (-a * 14) + 'deg)',
         skid: (a, ax) => 'translate' + ax + '(' + (a * 35) + '%) rotate(' + (-a * 24) + 'deg)',
       };
+      // Moment of an item around its rest position (dk = 0), scrubbed by the scroll.
+      function moment(kind, dk) {
+        if (kind === 'bounce') {                   // lands with a small hop and squash
+          const h = dk > 0 && dk < 0.3 ? Math.sin(Math.PI * dk / 0.3) : 0;
+          return ' translateY(' + (-h * 7).toFixed(2) + '%) scale(' + (1 + h * 0.05).toFixed(4) + ',' + (1 - h * 0.03).toFixed(4) + ')';
+        }
+        if (kind === 'tilt' && Math.abs(dk) < 0.8) // the plate tips towards you as you pass it
+          return ' perspective(1100px) rotateX(' + (dk * 22).toFixed(2) + 'deg) rotateY(' + (-dk * 14).toFixed(2) + 'deg)';
+        if (kind === 'turn') return ' rotate(' + (-dk * 32).toFixed(2) + 'deg)';
+        return '';
+      }
+      function applyFx(fx, dk) {
+        const rest = 1 - smooth(Math.abs(dk) / 0.4);          // 1 at rest, 0 from 0.4 away
+        const n = fx.parts.length;
+        if (n) {
+          const g = clamp((0.45 - dk) / 0.45);                // 0 → 1 while the item settles
+          fx.parts.forEach((pi, j) => {
+            const l = smooth(clamp(g * (1 + 0.55 * (n - 1)) - 0.55 * j));
+            pi.style.transform = 'translateY(' + (-(1 - l) * 38).toFixed(2) + '%) scale(' + (1 + 0.3 * (1 - l)).toFixed(4) + ')';
+            pi.style.opacity = String(clamp(l * 4));
+          });
+        }
+        if (fx.sheen) {
+          const sw = clamp((0.4 - dk) / 0.8);                // the light crosses once, left to right
+          fx.sheen.style.backgroundPosition = (120 - sw * 140).toFixed(1) + '% 0';
+          fx.sheen.style.opacity = String(rest);
+        }
+        if (fx.steam) fx.steam.style.opacity = String(rest * 0.9);
+      }
       // Track mode: the camera pans along the table; items sit on it, `pan` px apart.
       function applyTrack() {
         if (!track) return;
@@ -637,14 +692,30 @@
           } else if (dk < -0.001) {                  // leaving: recede along the table
             t += ' scale(' + (1 - 0.12 * clamp(-dk)).toFixed(4) + ')';
           }
+          t += moment(items[k].moment, dk);
           im.style.transform = t;
           // solid while on screen: a see-through dish reads as a ghost. Only the far ones are hidden.
-          im.style.opacity = String(clamp((1.6 - Math.abs(dk)) / 0.3));
+          const op = String(clamp((1.6 - Math.abs(dk)) / 0.3));
+          im.style.opacity = op;
+          const fx = fxEls[k];
+          if (fx) { fx.style.transform = t; fx.style.opacity = op; applyFx(fx, dk); }
         });
         const i = Math.max(0, Math.round(p));
         if (i !== index) show(i);
-        // the panel steps back while a dish arrives, so the entrance is not hidden behind it
-        panel.style.opacity = (fadeOp * (0.2 + 0.8 * (1 - smooth(Math.abs(p - i) * 2.6)))).toFixed(3);
+        const r = 1 - smooth(Math.abs(p - i) * 2.6);
+        if (words.length) {
+          // the words arrive one after another with the dish, and leave with it
+          panel.style.opacity = String(fadeOp);
+          const W = words.length;
+          words.forEach((w, j) => {
+            const o = smooth(clamp(r * (1 + W * 0.12) - j * 0.12));
+            w.style.opacity = o.toFixed(3);
+            w.style.transform = 'translateY(' + ((1 - o) * 0.6).toFixed(3) + 'em)';
+          });
+        } else {
+          // the panel steps back while a dish arrives, so the entrance is not hidden behind it
+          panel.style.opacity = (fadeOp * (0.2 + 0.8 * r)).toFixed(3);
+        }
       }
       function layoutStrip() {
         if (!track || !cover) return;
@@ -673,6 +744,17 @@
         const it = items[i];
         name.textContent = it.name || '';
         desc.textContent = it.description || '';
+        words = [];
+        if (track && STAGE.wordReveal) {
+          [name, desc].forEach((node) => {
+            const txt = node.textContent; node.textContent = '';
+            txt.split(/(\s+)/).forEach((part) => {
+              if (/^\s+$/.test(part)) { node.appendChild(document.createTextNode(part)); return; }
+              if (!part) return;
+              const w = el('span', 'lj-word', part); node.appendChild(w); words.push(w);
+            });
+          });
+        }
         price.textContent = it.price || '';
         price.hidden = !it.price;
         itemCta.textContent = '';
@@ -827,6 +909,14 @@
 .lj-stage[data-track] .lj-stage__area{overflow:visible;}
 .lj-stage[data-track] .lj-stage__item{transition:none;will-change:transform;filter:none;}
 .lj-stage:not(.is-active) .lj-stage__item{opacity:0;}
+.lj-stage__fx{position:absolute;inset:0;pointer-events:none;will-change:transform;}
+.lj-stage__part{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;}
+.lj-stage__sheen{position:absolute;inset:0;mix-blend-mode:screen;background:linear-gradient(105deg,transparent 42%,rgb(255 238 205 / .55) 50%,transparent 58%) 120% 0 / 300% 100% no-repeat;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;}
+.lj-stage__steam{position:absolute;left:30%;right:30%;top:-6%;height:46%;}
+.lj-stage__steam span{position:absolute;bottom:0;width:38%;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,rgb(255 255 255 / .32),transparent);animation:lj-steam 4.2s linear infinite;opacity:0;}
+.lj-stage__steam span:nth-child(1){left:6%;}.lj-stage__steam span:nth-child(2){left:34%;animation-delay:-1.05s;}.lj-stage__steam span:nth-child(3){left:58%;animation-delay:-2.1s;}.lj-stage__steam span:nth-child(4){left:22%;animation-delay:-3.15s;}
+@keyframes lj-steam{0%{transform:translateY(0) scale(.6);opacity:0;}25%{opacity:1;}100%{transform:translateY(-120%) scale(1.6);opacity:0;}}
+.lj-word{display:inline-block;will-change:transform,opacity;}
 .lj-stage__panel{position:absolute;left:clamp(20px,5vw,72px);bottom:clamp(24px,8vh,72px);width:min(40vw,420px);padding:22px 24px;border-radius:var(--lj-radius);background:color-mix(in srgb,var(--lj-canvas) 92%,transparent);border:1px solid var(--lj-border);}
 .lj-stage__title{font-family:var(--lj-font-display);font-size:clamp(1.4rem,2.4vw,2rem);margin:0 0 12px;}
 .lj-stage__name{font-family:var(--lj-font-display);font-size:1.35rem;margin:0;}
@@ -860,7 +950,7 @@
   .lj-stack__stage .lj-stage__panel{display:block;}
   .lj-stack__scene,.lj-stack__stage .lj-stage{grid-template-columns:1fr;}
 }
-@media (prefers-reduced-motion:reduce){.lj-hint i::after{animation:none;}.lj-btn,.lj-stage__item{transition:none;}}
+@media (prefers-reduced-motion:reduce){.lj-hint i::after,.lj-stage__steam span{animation:none;}.lj-btn,.lj-stage__item{transition:none;}}
 `;
     const style = document.createElement('style');
     style.id = 'lj-css';

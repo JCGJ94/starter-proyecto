@@ -27,7 +27,7 @@ Read only what the current step needs.
 | `references/learnings.md` | Always at step 1, and append at step 9. |
 | `references/journey.md` | The page is a continuous camera journey (routes F and G): intake, camera, prompts, pacing, seam QA. |
 | `assets/journey-engine.js`, `assets/journey-template.html` | Routes F and G. Copy them into the project; do not rewrite the engine. `assets/fixtures/` checks it without generation cost. |
-| `scripts/depth-dolly/` | A journey from still keyframes with no video generator: depth maps, pair measurement, rendered dolly, cut into engine sections. |
+| `scripts/depth-dolly/` | A journey from still keyframes with no video generator: keyframes chained by crop-and-restore, depth maps, pair measurement, rendered dolly, cut into engine sections, dish track with per-dish moments. |
 | `scripts/journey-qa.mjs` | Checking a built journey page in a browser: jumps, dead scroll, reverse, pacing, LCP, bytes, reduced motion. `compare` puts two builds side by side. |
 | `scripts/journey-chain.sh`, `adapters/` | Producing a journey's media: stills → chain → encodes → seams → config, through one generator adapter (`adapters/README.md`). `adapters/dryrun.sh` tests it at zero cost. |
 

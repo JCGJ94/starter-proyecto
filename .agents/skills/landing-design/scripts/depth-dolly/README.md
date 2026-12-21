@@ -20,6 +20,16 @@ Benchmarked on casa-de-ander, 2026-12-19, against a WebGL zoom over the same key
 ## Steps
 
 1. **Keyframes.** Stills of one walk, each a few steps after the previous one, all with the same aspect (3:2 or 16:9). The image adapters or a photographer produce them (`journey.md` §4).
+1b. **Keyframes as a chain (recommended).** Keyframes generated one by one do not match: a planter moves, the awning changes, and the dissolve between them shows letters and posts melting (the benchmark's "door blur"). Make each keyframe from the previous one instead:
+   ```bash
+   python3 chain-crop.py k01.png crop02.png 810 590 1.7   # the next step: crop around (810, 590), 1/1.7 of the size, enlarged
+   # give crop02.png to the image tool: "restore this blurry crop at full detail; do not move, add or remove anything; keep all text exactly"
+   python3 chain-check.py crop02.png k02.png               # passes at ≥250 matches, scale within 3 %, centre within 12 px, rotation < 0.5°
+   ```
+   - Retry the image tool when the check fails. Re-check every sign and logo by eye: a model can rewrite a brand name (it wrote "Casa D'Isola" for "Casa D'Ander"). Fix it with an edit that passes the real logo as a second image, then check again.
+   - A step can be the threshold (half inside) to cross a door; the last one can turn to the table.
+   - The pair measurement is known (it is the crop), so `next` is `{ "scale": 1.7, "target": [810, 590] }` with no `align.py`.
+   - Then `python3 chain-backprop.py frames steps.json` (steps: `[{ "name", "from", "cx", "cy", "scale" }]`) pastes every child's detail back into its parent, last to first. Each pair then agrees where it overlaps, so the dissolve shows no morphing. It keeps the parent's tones, so no seam shows.
 2. **Depth**, one map per keyframe (about 1 s each on a CPU):
    ```bash
    DEPTH_MODEL=path/to/depth_anything_v2_vits.onnx python3 depth.py k01.png depth/k01.png
@@ -71,6 +81,7 @@ Benchmarked on casa-de-ander, 2026-12-19, against a WebGL zoom over the same key
    - A closing scene with no copy (silent) lets what follows arrive on a clear frame.
    - Then run `scripts/journey-qa.mjs`.
 8. **A dish track (optional).** With `stage.track`, the dishes advance with the scroll along the table: `python3 make-strip.py stage.webp mesa-larga.webp x 8` (and `stage-m.webp … y 8`) builds the long table from the last frame (mirrored tiles, so planks run on). Give each item its own `enter`. Cut dishes on a plain background with `cutout-flat.py` (all plates come out the same size), then bake their shadow with `python3 plate-shadow.py cut.png platos/id.webp 1024`: track items get no CSS filter (iOS Safari can paint an item with an animated `filter` as a white box). Leave `strip` out to keep the table still; only the dishes move.
+8b. **Make each dish an event (optional).** Per item, `enter` picks the entrance and `moment` adds what happens at rest: `'sheen'` (a light sweep over the plate), `'steam'`, `'bounce'`, `'tilt'` (3D tip towards the viewer), `'turn'`. `parts: [url, …]` drops layers in one by one over the item (bowls on a board, toppings): cut them on the base's canvas with `python3 plate-shadow.py part.png platos/id-p0.webp 1024 --like base.png`. `stage.wordReveal: true` brings name and description in word by word. Use a different pair per dish.
 9. **Things on the last frame (optional).** For a restaurant, the camera can end on the table and the dishes arrive there as the engine's stage (`transition: 'drop'`). Cut each dish photo to a top-down plate with alpha:
    ```bash
    python3 plate.py photo.jpg public/journey/platos/dish.webp            # prints "covered"

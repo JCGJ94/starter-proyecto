@@ -177,3 +177,20 @@ Keep this file short: promoted entries can be collapsed to one line each once th
   Evidence: journey-qa pacing p95 33.4 → 16.8 ms desktop, 33.3 → 16.7 ms mobile; 0 jumps; sideways jerk max 0.85 px at 1920 (was 5.4 at 1280); desktop video 9.3 MB, mobile 4.8 MB.
   Status: fixed in assets/journey-engine.js and scripts/depth-dolly/ (upscale, render SIZE/ONLY, cut GOP, plate-shadow)
 
+
+- 2026-12-21 · benchmark casa-de-ander B-extended (/bx) · review of B8
+  Defect: after B8 the owner saw:
+  - around the third scroll (facade → inside), the door's lettering and the awning blurred and melted;
+  - the dish text looked like a generic box;
+  - every dish arrived the same way.
+  Cause:
+  - B8's door frames were still separate generations, so the dissolve blended two shapes of the same sign.
+  - The track had entrances, but nothing happened once a dish was on screen.
+  Rule:
+  - Build every keyframe as a chain: crop the previous one (`chain-crop.py`), have the image model restore it with nothing moved, check the geometry (`chain-check.py`), then paste every child back into its parent (`chain-backprop.py`).
+  - Check every sign by eye: the model rewrote the brand as "Casa D'Isola" on three frames. An edit with the real logo as a second image fixed it, and the check passed again.
+  - Each dish gets its own entrance and its own `moment` (sheen, steam, bounce, tilt, turn, or `parts` dropped one by one), and its words arrive one by one (`wordReveal`).
+  - Dishes carry no numbers; the owner asked.
+  - On a phone, the dish text sits at the bottom, above the action bar, so it never covers the plate. The prev/next arrows are hidden: the scroll moves the dishes.
+  Evidence: chain checks 595–1473 matches (one step 255, second try); sideways jerk p95 0.58 px, max 0.89 px at 1920.
+  Status: fixed in assets/journey-engine.js (moment, parts, wordReveal) and scripts/depth-dolly/ (chain-crop, chain-check, chain-backprop, plate-shadow --like)
