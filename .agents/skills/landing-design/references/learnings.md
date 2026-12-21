@@ -194,3 +194,29 @@ Keep this file short: promoted entries can be collapsed to one line each once th
   - On a phone, the dish text sits at the bottom, above the action bar, so it never covers the plate. The prev/next arrows are hidden: the scroll moves the dishes.
   Evidence: chain checks 595–1473 matches (one step 255, second try); sideways jerk p95 0.58 px, max 0.89 px at 1920.
   Status: fixed in assets/journey-engine.js (moment, parts, wordReveal) and scripts/depth-dolly/ (chain-crop, chain-check, chain-backprop, plate-shadow --like)
+
+- 2026-12-21 · benchmark casa-de-ander B-extended 2 (/bx2) · 27" monitor review of /bx
+  Defect: the owner saw these on a 27" monitor:
+  - on the first scroll, the awning, the wall and the door posts slid into the dining room, and the door still broke up;
+  - the image pixelated;
+  - the scroll from the room to the table felt empty;
+  - the dishes never stopped: two half dishes and an empty centre.
+  Cause:
+  - The depth render warps every depth edge; with chained frames it is not needed.
+  - The 1080p video, and 2× steps, magnified the parent 2× before the child took over.
+  - `chain-backprop.py` took the high-pass of a zero-padded warp, so a hard, lighter rectangle showed on the awning.
+  - A silent scene of 1 vh with nothing arriving.
+  - Track items rested only at one point.
+  Rule:
+  - Show chains with the engine's `chain` mode (canvas, stills up to 3840 px, decoded off the main thread at the size the screen needs). Keep steps at 1.4× or less.
+  - In backprop, warp with `BORDER_REPLICATE` and match each child's tones to its parent first.
+  - Keep the descent to the table short, and bring the dishes' heading with it.
+  - `track.rest` (about 0.55) holds each dish still and centred, the same going up as going down. The words leave over the whole change. `track.snap` glides to the nearest dish when the scroll stops between two.
+  Evidence:
+  - 1:1 captures at 2560×1440 are sharp.
+  - Going down and up, 41 of 41 dish positions are identical; a dish is still at 56 % of positions.
+  - Snap from 1.45 lands on 1.000.
+  - Pages are 14.2 MB desktop and 8.4 MB mobile (video 0).
+  - journey-qa: 0 FAIL. It flags the dish changes as "jumps" because the rests have zero motion around them.
+  - Desktop pacing p95 is 33 ms in this container, which has no GPU: two 2000-px draws cost about 8 ms in software. Mobile pacing p95 is 16.8 ms.
+  Status: fixed in assets/journey-engine.js (chain, track.rest, track.snap) and scripts/depth-dolly/ (chain-backprop tones and border fix, chain-pack.py)

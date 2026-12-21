@@ -57,6 +57,18 @@
                                  // no eyebrow, title or body = a silent scene (camera only, no copy)
            cta: { primary: { label, href }, secondary: { label, href } } },
        ],
+       chain: {                              // optional: the camera zooms through a chain of stills drawn on a
+                                             // canvas, instead of clips: as sharp as the stills at any screen
+                                             // size, exact in both directions, nothing warped. Each frame is a
+                                             // restoration of a crop of the previous one (scripts/depth-dolly/
+                                             // chain-*.py); keep every scale <= 1.4 for sharp 1440p screens.
+         size: [1536, 1024],                 // pixel size the crop boxes are measured in (same for all frames)
+         frames: [{ src, srcMobile,          // 3840-wide desktop, about 2560-wide mobile. Frames after the
+                    at: [x0, y0, scale] }],  // first carry a feathered alpha border. at = this frame's crop
+                                             // box in the previous frame (top-left, scale); none on frame 0
+         sway: 0.004,                        // optional drift of the camera (share of the view)
+       },                                    // with chain, give each section frames: [from, to] (stations,
+                                             // fractions allowed); clips and connectors are not used
        connectors: [url | null, ...],        // length = sections.length - 1; null = direct crossfade
        connectorsMobile: [url | null, ...],  // optional, same length
        stage: {                              // optional, route G
@@ -83,6 +95,10 @@
          track: {                            // optional: items advance with the scroll (no clicks needed)
            per: 0.8,                         // viewport heights of scroll per item
            hold: 0.5,                        // scroll held on the last item before the page goes on
+           rest: 0.55,                       // optional 0..0.8: share of each item's scroll it rests, still and
+                                             // centred (0 = only at one point). Same going up as going down
+           snap: false,                      // optional: when the scroll stops between two items, glide to the
+                                             // nearest one
            strip, stripMobile,               // optional long table that pans with the items. Leave it out
                                              // to keep the table still and move only the items (reads as
                                              // one surface; a panning strip reads as a sheet over it)
@@ -208,7 +224,8 @@
     // PINNED MODE — 'video' (scrubbed clips) or 'stills' (dissolving posters)
     // ========================================================================
     function mountPinned() {
-      const useVideo = MODE === 'video';
+      const CHAIN = MODE === 'video' && config.chain && (config.chain.frames || []).length > 1 ? config.chain : null;
+      const useVideo = MODE === 'video' && !CHAIN;
       const DIVE_W = config.diveScroll || 1.3;
       const CONN_W = config.connScroll || 0.9;
       const CROSSFADE = (config.crossfade != null) ? config.crossfade : 0.08;
@@ -265,12 +282,15 @@
         const img = el('img', 'lj-scene__still'); img.alt = ''; img.decoding = 'async';
         const poster = (isMobile() && s.stillM) ? s.stillM : s.still;
         const set = (isMobile() && s.setM) ? s.setM : s.set;
-        if (set) { img.srcset = set; img.sizes = '100vw'; }
-        if (poster) img.src = poster;
+        const keep = !CHAIN || s === SEGMENTS[0];     // chain: only the first poster, until frame 0 is drawn
+        if (set && keep) { img.srcset = set; img.sizes = '100vw'; }
+        if (poster && keep) img.src = poster;
         scene.appendChild(img); stageEl.appendChild(scene);
         Object.assign(s, { el: scene, img, video: null, url: null, hasClip: false, loading: false,
           ready: false, cur: 0, target: 0, visible: false });
       });
+
+      const chainApi = CHAIN ? buildChain(stageEl) : null;
 
       const copies = [], dots = [];
       SECTIONS.forEach((s, i) => {
@@ -318,6 +338,7 @@
         const op = objPos();
         SEGMENTS.forEach((s) => { s.img.style.objectPosition = op; if (s.video) s.video.style.objectPosition = op; });
         if (stageApi) stageApi.layout();
+        if (chainApi) chainApi.layout();
         read();
       }
 
@@ -361,14 +382,23 @@
         const yRaw = -container.getBoundingClientRect().top;
         const y = clamp(yRaw, 0, maxY);
         // at rest on the hero, the full-resolution still covers the clip's first frame
-        if (SEGMENTS[0].el && (SEGMENTS[0].set || SEGMENTS[0].setM)) SEGMENTS[0].el.classList.toggle('is-rest', y < 2);
+        if (!CHAIN && SEGMENTS[0].el && (SEGMENTS[0].set || SEGMENTS[0].setM)) SEGMENTS[0].el.classList.toggle('is-rest', y < 2);
         const fade = Math.max(1, CROSSFADE * vh);
         const lastEnd = SEGMENTS[NSEG - 1].end;
         let ci = 0;
         for (let i = 0; i < NSEG; i++) if (y >= SEGMENTS[i].start) ci = i;
 
+        if (chainApi) {
+          // one camera through all the stations: the section under the scroll sets where it is
+          const s = SEGMENTS[ci], sec = SECTIONS[s.si];
+          const fr = sec.frames || [s.si, s.si + 1];
+          const local = clamp((y - s.start) / (s.end - s.start));
+          const e = s.linger ? lingerEase(local, s.linger) : local;
+          chainApi.setTarget(y < s.start ? fr[0] : fr[0] + (fr[1] - fr[0]) * e);
+        }
         for (let i = 0; i < NSEG; i++) {
           const s = SEGMENTS[i];
+          if (chainApi) { s.visible = false; continue; }
           if (yRaw > s.start - 1.6 * vh && yRaw < s.end + 1.6 * vh) loadClip(s);
           const local = clamp((y - s.start) / (s.end - s.start));
           s.target = s.linger ? lingerEase(local, s.linger) : local;
@@ -438,12 +468,157 @@
           if (TRACK) {
             // during the fade the first item slides in from off screen (-1 → 0), solid all the way
             const f = STAGE_FADE > 0 ? (y - lastEnd) / (STAGE_FADE * vh) : 1;
-            stageApi.setProgress(f < 1 ? f - 1 : (y - lastEnd - STAGE_FADE * vh) / (TRACK_PER * vh));
+            const raw = f < 1 ? f - 1 : (y - lastEnd - STAGE_FADE * vh) / (TRACK_PER * vh);
+            stageApi.setProgress(raw > 0 ? restMap(raw) : raw, raw, REST);
+            if (TRACK.snap) armSnap(y, lastEnd);
           }
         }
 
         if (progressFill) progressFill.style.transform = 'scaleX(' + clamp(y / (lastEnd || 1)).toFixed(4) + ')';
         if (hint) hint.style.opacity = clamp(1 - y / (0.5 * vh));
+      }
+
+      // track rests: each item holds still around its own point, then a short, eased change
+      const REST = clamp(TRACK && TRACK.rest != null ? TRACK.rest : 0, 0, 0.8);
+      function restMap(p) {
+        if (!REST || p <= 0) return p;
+        const n = Math.floor(p), fr = p - n, h = REST / 2;
+        return n + (fr < h ? 0 : fr > 1 - h ? 1 : smooth((fr - h) / (1 - REST)));
+      }
+      // optional snap: when the scroll settles between two items, glide to the nearest rest
+      let snapTimer = 0, snapping = false;
+      function armSnap(y, lastEnd) {
+        clearTimeout(snapTimer);
+        if (snapping) return;
+        const raw = (y - lastEnd - STAGE_FADE * vh) / (TRACK_PER * vh);
+        const n = STAGE.items.length;
+        if (raw < 0 || raw > n - 1) return;
+        const fr = raw - Math.floor(raw), h = REST / 2;
+        if (fr <= h || fr >= 1 - h) return;                    // already resting
+        snapTimer = setTimeout(() => {
+          const k = clamp(Math.round(raw), 0, n - 1);
+          snapping = true;
+          window.scrollTo({ top: containerTop() + lastEnd + (STAGE_FADE + k * TRACK_PER) * vh, behavior: 'smooth' });
+          setTimeout(() => { snapping = false; }, 700);
+        }, 220);
+      }
+      cleanups.push(() => clearTimeout(snapTimer));
+
+      // ---- chain: a camera through a chain of stills, drawn on a canvas ----
+      function buildChain(host) {
+        const FW = CHAIN.size[0], FH = CHAIN.size[1];
+        const SWAY = CHAIN.sway != null ? CHAIN.sway : 0.004;
+        const mobile = isMobile();
+        // frame k covers world (frame 0 pixels) [O, O + size / S]
+        const F = CHAIN.frames.map((f) => ({ src: (mobile && f.srcMobile) ? f.srcMobile : f.src, at: f.at,
+          ox: 0, oy: 0, S: 1, img: null, bmp: null, loading: false }));
+        for (let k = 1; k < F.length; k++) {
+          const a = F[k].at || [0, 0, 1], p = F[k - 1];
+          F[k].ox = p.ox + a[0] / p.S; F[k].oy = p.oy + a[1] / p.S; F[k].S = p.S * a[2];
+        }
+        const LAST = F.length - 1;
+        const MAXZ = Math.max(1.05, ...F.slice(1).map((f) => (f.at || [0, 0, 1])[2]));
+        const canvas = el('canvas', 'lj-chain'); canvas.setAttribute('aria-hidden', 'true');
+        host.appendChild(canvas);
+        const ctx = canvas.getContext('2d', { alpha: false });
+        let cur = 0, target = 0, cw = 0, ch = 0, live = false, drawnOnce = false, loop = false;
+
+        function fetchFrame(k) {
+          const f = F[k]; if (!f || f.bmp || f.loading) return;
+          f.loading = true;
+          const done = () => { f.loading = false; draw(true); };
+          // fetch + createImageBitmap decodes off the main thread (an <img> decode can stall a frame)
+          const viaImg = () => { const im = new Image(); im.decoding = 'async'; im.src = f.src; return im.decode().then(() => im); };
+          (window.createImageBitmap
+            ? fetch(f.src).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.status)))).then((bl) => createImageBitmap(bl).then((b) => {
+              // no bigger than the screen needs: the camera magnifies a frame up to its step's scale
+              const need = Math.round((canvas.width || window.innerWidth) * MAXZ);
+              if (b.width <= need * 1.1) return b;
+              return createImageBitmap(b, { resizeWidth: need, resizeHeight: Math.round(b.height * need / b.width), resizeQuality: 'high' })
+                .then((r) => { b.close(); return r; }, () => b);
+            })).catch(viaImg)
+            : viaImg())
+            .then((b) => { if (destroyed) { if (b.close) b.close(); return; } f.bmp = b; done(); })
+            .catch(() => { f.loading = false; });
+        }
+        // decode a window around the camera; release the rest (big bitmaps cost memory)
+        function windowAround(k) {
+          for (let j = 0; j <= LAST; j++) {
+            if (j >= k - 1 && j <= k + 2) fetchFrame(j);
+            else if (F[j].bmp && F[j].bmp.close) { F[j].bmp.close(); F[j].bmp = null; }
+          }
+        }
+        // the view at station k: like object-fit: cover with the focus, inside frame k
+        function station(k) {
+          const a = cw / ch, f = F[k], fo = posFor();
+          let w = FW, h = FW / a; if (h > FH) { h = FH; w = FH * a; }
+          return { x: f.ox + (FW - w) * fo.x / 100 / f.S, y: f.oy + (FH - h) * fo.y / 100 / f.S, w: w / f.S, h: h / f.S };
+        }
+        function view(u) {
+          const k = Math.min(Math.floor(u), LAST - 1), t = u - k;
+          const A = station(k), B = station(k + 1);
+          if (u >= LAST) return { r: B, k: LAST, t: 0 };
+          const q = A.w / B.w, g = Math.pow(q, -t);
+          let x, y;
+          if (Math.abs(q - 1) < 1e-3) { x = A.x + (B.x - A.x) * t; y = A.y + (B.y - A.y) * t; }
+          else {   // zoom about the fixed point the two views share: a straight walk, no drift
+            const fx = (B.x - A.x / q) / (1 - 1 / q), fy = (B.y - A.y / q) / (1 - 1 / q);
+            x = fx + (A.x - fx) * g; y = fy + (A.y - fy) * g;
+          }
+          const r = { x, y, w: A.w * g, h: A.h * g };
+          if (SWAY && u > 0) {     // a slow drift, kept inside frame k
+            const amp = SWAY * Math.min(1, u);
+            const f = F[k];
+            r.x = clamp(r.x + amp * r.w * Math.sin(u * 2.1), f.ox, f.ox + FW / f.S - r.w);
+            r.y = clamp(r.y + amp * 0.6 * r.h * Math.sin(u * 1.7 + 1), f.oy, f.oy + FH / f.S - r.h);
+          }
+          return { r, k, t };
+        }
+        function paint(f, r, s, alpha) {
+          if (!f.bmp) return false;
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(f.bmp, (f.ox - r.x) * s, (f.oy - r.y) * s, FW / f.S * s, FH / f.S * s);
+          return true;
+        }
+        function draw(force) {
+          if (!cw) return;
+          const v = view(clamp(cur, 0, LAST));
+          windowAround(v.k);
+          const s = canvas.width / v.r.w;
+          // the deepest decoded frame that covers the view, then the next one dissolving in
+          let base = v.k; while (base > 0 && !F[base].bmp) base--;
+          if (!F[base].bmp) return;
+          ctx.globalAlpha = 1;
+          paint(F[base], v.r, s, 1);
+          if (base === v.k && v.k < LAST) {
+            const a = smooth(clamp((v.t - 0.05) / 0.55));
+            if (a > 0.001) paint(F[v.k + 1], v.r, s, a);
+          }
+          ctx.globalAlpha = 1;
+          if (!drawnOnce) { drawnOnce = true; host.classList.add('has-chain'); }
+          if (force && !loop) kick();
+        }
+        function tick() {
+          if (destroyed || !live) { loop = false; return; }
+          const d = target - cur;
+          cur = Math.abs(d) < 1e-4 ? target : cur + d * 0.22;
+          draw(false);
+          if (cur !== target) requestAnimationFrame(tick); else loop = false;
+        }
+        function kick() { if (!loop) { loop = true; requestAnimationFrame(tick); } }
+        function resize() {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          cw = host.clientWidth || window.innerWidth; ch = host.clientHeight || window.innerHeight;
+          canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+          ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+          draw(false);
+        }
+        fetchFrame(0);
+        return {
+          setTarget(u) { target = clamp(u, 0, LAST); live = true; kick(); },
+          layout: resize,
+          destroy() { live = false; F.forEach((f) => { if (f.bmp && f.bmp.close) f.bmp.close(); }); },
+        };
       }
 
       function raf() {
@@ -509,6 +684,7 @@
           cleanups.forEach((f) => f());
           SEGMENTS.forEach((s) => { if (s.url) URL.revokeObjectURL(s.url); });
           if (stageApi) stageApi.destroy();
+          if (chainApi) chainApi.destroy();
           teardown();
         },
       };
@@ -627,7 +803,7 @@
       box.appendChild(panel);
       host.appendChild(box);
 
-      let index = -1, preloaded = false, active = false, progress = 0, pan = 0, cover = null, fadeOp = 1, words = [];
+      let index = -1, preloaded = false, active = false, progress = 0, rawProgress = 0, restShare = 0, pan = 0, cover = null, fadeOp = 1, words = [];
       function preload() {
         if (preloaded) return; preloaded = true;
         itemEls.forEach((im) => { if (im.dataset.src) im.src = im.dataset.src; });
@@ -702,7 +878,11 @@
         });
         const i = Math.max(0, Math.round(p));
         if (i !== index) show(i);
-        const r = 1 - smooth(Math.abs(p - i) * 2.6);
+        // with rests, the words stay through the rest and leave over the whole change, so they do not
+        // vanish in one step; without, they follow the dish
+        const r = restShare
+          ? 1 - smooth(clamp((Math.abs(rawProgress - Math.round(rawProgress)) - restShare / 2) / (0.5 - restShare / 2)))
+          : 1 - smooth(Math.abs(p - i) * 2.6);
         if (words.length) {
           // the words arrive one after another with the dish, and leave with it
           panel.style.opacity = String(fadeOp);
@@ -809,7 +989,10 @@
       return {
         preload,
         layout: layoutArea,
-        setProgress(p) { if (p === progress) return; progress = p; applyTrack(); },
+        setProgress(p, raw, rest) {
+          if (p === progress && raw === rawProgress) return;
+          progress = p; rawProgress = raw == null ? p : raw; restShare = rest || 0; applyTrack();
+        },
         setOpacity(op) {
           box.classList.toggle('is-visible', op > 0.999);
           if (!track) { box.style.opacity = op; return; }
@@ -862,6 +1045,8 @@
 .lj-spacer{pointer-events:none;}
 .lj-atmos{position:absolute;inset:0;background:radial-gradient(70% 50% at 70% 15%,color-mix(in srgb,var(--lj-accent) 18%,transparent),transparent 70%);}
 .lj-scenes{position:absolute;inset:0;}
+.lj-chain{position:absolute;inset:0;width:100%;height:100%;z-index:25;display:block;opacity:0;transition:opacity .25s;}
+.lj-scenes.has-chain .lj-chain{opacity:1;}
 .lj-scene{position:absolute;inset:0;opacity:0;overflow:hidden;will-change:opacity;}
 .lj-scene__still,.lj-scene__video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
 .lj-scene__still{will-change:transform;} .lj-scene.has-clip .lj-scene__still{opacity:0;} .lj-scene__video{z-index:1;}

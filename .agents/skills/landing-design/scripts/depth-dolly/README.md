@@ -29,7 +29,13 @@ Benchmarked on casa-de-ander, 2026-12-19, against a WebGL zoom over the same key
    - Retry the image tool when the check fails. Re-check every sign and logo by eye: a model can rewrite a brand name (it wrote "Casa D'Isola" for "Casa D'Ander"). Fix it with an edit that passes the real logo as a second image, then check again.
    - A step can be the threshold (half inside) to cross a door; the last one can turn to the table.
    - The pair measurement is known (it is the crop), so `next` is `{ "scale": 1.7, "target": [810, 590] }` with no `align.py`.
-   - Then `python3 chain-backprop.py frames steps.json` (steps: `[{ "name", "from", "cx", "cy", "scale" }]`) pastes every child's detail back into its parent, last to first. Each pair then agrees where it overlaps, so the dissolve shows no morphing. It keeps the parent's tones, so no seam shows.
+   - Then `python3 chain-backprop.py frames steps.json out` (steps: `[{ "name", "from", "scale", "x0", "y0" }]` or `cx`, `cy` instead of `x0`, `y0`). First every child takes its parent's tones (a sign restored a shade lighter would flash in the dissolve). Then it pastes every child's detail back into its parent, last to first. Each pair then agrees where it overlaps (low-frequency difference about 1/255 in the benchmark), so the dissolve shows no morphing.
+   - Keep every step at 1.4× or less. A step of 2× magnifies the parent 2× before the child takes over, and that is what pixelates on a 27" screen. To split a long step, crop the parent towards the same fixed point at √scale, restore it, and chain the old child to it.
+1c. **Chains need no depth render: show them with the engine's `chain` mode (recommended).** The frames already share their geometry, so a plain zoom from one to the next is exact. The depth render (steps 2–6) warps every edge it moves: posts, awnings and plants stretch into what is behind them. Upscale every frame (`upscale.py`, 2.5×), then:
+   ```bash
+   python3 chain-pack.py up steps.json public/journey/chain   # 3840 px desktop, 2560 px mobile, feathered borders; prints the config
+   ```
+   Paste the printed `chain` into the engine config (replace `BASE`), give each section `frames: [from, to]`, and skip steps 2–6. In the benchmark this used 7.7 MB on desktop and 4.6 MB on mobile, against 11.7 and 6.7 MB of video. It was sharp at 1:1 on 2560×1440, matched exactly when scrolling back, and nothing stretched.
 2. **Depth**, one map per keyframe (about 1 s each on a CPU):
    ```bash
    DEPTH_MODEL=path/to/depth_anything_v2_vits.onnx python3 depth.py k01.png depth/k01.png
