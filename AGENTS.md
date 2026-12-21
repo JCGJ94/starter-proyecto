@@ -21,7 +21,7 @@ Lee en este orden antes de trabajar o al reanudar:
 - **Datos y persistencia:** [tecnología real o «no aplica / pendiente»].
 - **Pruebas:** [herramientas reales o «pendiente»].
 
-No conviertas ejemplos de esta plantilla en decisiones del proyecto.
+No conviertas ejemplos de esta plantilla en decisiones del proyecto. Excepción por defecto: un proyecto **nuevo** en JS/TS usa Oxlint y Oxfmt para lint y formato (`docs/tooling/js-lint-format.md`), con la autorización de dependencias de la spec.
 
 ## Comandos
 
@@ -82,4 +82,5 @@ Codex requiere en cada agente delegado `name`, `description` y `developer_instru
 - `docs/agent-workflow.md` — proceso, puertas de aprobación, evidencia y entrega.
 - `specs/` — fuente de verdad de requisitos, planes y tareas de cada feature.
 - `MEMORY.md` — registro manual, breve y cronológico de checkpoints; debe leerse explícitamente y no se carga universalmente. No sustituye reglas ni la fuente de verdad `specs/`.
+- `docs/tooling/js-lint-format.md` — lint y formato por defecto en proyectos JS/TS (Oxlint y Oxfmt).
 - `README.md` — instalación y configuración de este starter.
