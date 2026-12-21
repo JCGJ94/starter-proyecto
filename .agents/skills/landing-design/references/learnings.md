@@ -139,84 +139,27 @@ Keep this file short: promoted entries can be collapsed to one line each once th
   Evidence: 4 of 6 posts gave usable dishes. Pulpo and entrecot were left out: the plate leaves the frame in every frame of the reel. `/b` stage with 8 dishes; journey-qa 0 jumps.
   Status: fixed in scripts/depth-dolly/plate-ellipse.py
 
-- 2026-12-20 · benchmark casa-de-ander B7 · pixelation, sideways tugs, dish stage
-  Defect: four things the project owner saw on an iPhone.
-  - The image pixelated at the deepest zoom: keyframes of 1536 px were magnified up to 2×.
-  - Some dissolves pulled sideways: three of the eight pairs did not advance (×1.0) and had the furniture moved; another pair's manual target was 20 px off.
-  - The dishes did not advance with the scroll, the plate filled the screen, and some cut-outs were broken.
-  - Every dish arrived the same way.
+- 2026-12-20 to 2026-12-21 · benchmark casa-de-ander B7 → B-extended 2 · a journey without a video generator, reviewed on a 27" monitor and an iPhone
+  Defect: four rounds of review, each finding the same kinds of problem.
+  - **Depth render.** The awning, the walls and the door posts smeared into the room. The image pixelated: 1536 px keyframes and 1080p video magnified up to 2×.
+  - **Separate keyframes.** Generated one by one, they did not match: planters moved and signs melted in the dissolves. One model rewrote the brand on three frames.
+  - **Dishes.** They never stopped, arrived all the same way, and showed as white boxes on iPhone (an animated CSS `filter`).
+  - **Scroll.** It felt empty where nothing arrived.
   Rule:
-  - Upscale keyframes 2× with `upscale.py` before rendering.
-  - Drop non-advancing keyframes and align the first pair on a shared fixed feature (the door frame).
-  - `stage.track` with a long table strip, plates cut out at one size, and a distinct `enter` per item. The panel steps back while an item arrives.
-  - Clean the dish photos with an image model under strict rules (same plate, food and arrangement; only view, light, sharpness and removing hands or icons), with every result shown next to the original.
-  Evidence:
-  - Sideways motion (`lateral.py`, flow): max jerk 9.1 → 5.4 px on desktop, 4.6 → 2.7 px on mobile; p95 0.13 → 0.06 px.
-  - journey-qa: 0 FAIL, 0 jumps.
-  - Clips 6.2 MB desktop / 5.1 MB mobile at CRF 27/28: same as CRF 24 at 1:1.
-  Status: fixed in assets/journey-engine.js and scripts/depth-dolly/
-
-- 2026-12-21 · benchmark casa-de-ander B8 · 27" monitor and iPhone review of B7
-  Defect: on a 27" monitor (2560×1440) and an iPhone, the owner saw:
-  - the hero pixelated (a 1280×720 clip starting 2× zoomed);
-  - facade → room dissolved two different places (the "approach" frame was re-imagined, with planters moved), so it distorted;
-  - salon → table was too long;
-  - the first dish arrived see-through;
-  - a panning table strip read as a sheet over the table;
-  - on iPhone the dishes showed as white boxes;
-  - the scroll seemed to stall.
-  Causes found:
-  - `upscale.py` cast to uint8 without clipping: bicubic overshoot wrapped (white 256 → 0), leaving cyan and magenta fringes on every upscaled keyframe;
-  - track items sat inside the stage media, so the media fade made them translucent;
-  - per-frame `filter: blur() drop-shadow()` on transformed items (blank on iOS Safari, and a repaint every frame).
-  Rule:
-  - Make the next frame an EDIT of a crop of the previous one: crop around the door, then ask the image model to restore detail without moving anything and change only what is seen through the door. SIFT then matches it at scale 1.0 with 595 inliers, and the dissolve is invisible.
-  - Paste the new doorway back into the hero, so both frames agree.
-  - Hero at rest is a 4K still of frame 0 (`stillSet`). Desktop clips are 1080p with a keyframe every 4 frames (CRF 30 looks the same as CRF 27 at 1:1).
-  - Track items: no CSS filter (bake shadows with `plate-shadow.py`), solid opacity on screen, the first item slides in during the stage fade, only the table image fades.
-  Evidence: journey-qa pacing p95 33.4 → 16.8 ms desktop, 33.3 → 16.7 ms mobile; 0 jumps; sideways jerk max 0.85 px at 1920 (was 5.4 at 1280); desktop video 9.3 MB, mobile 4.8 MB.
-  Status: fixed in assets/journey-engine.js and scripts/depth-dolly/ (upscale, render SIZE/ONLY, cut GOP, plate-shadow)
-
-
-- 2026-12-21 · benchmark casa-de-ander B-extended (/bx) · review of B8
-  Defect: after B8 the owner saw:
-  - around the third scroll (facade → inside), the door's lettering and the awning blurred and melted;
-  - the dish text looked like a generic box;
-  - every dish arrived the same way.
-  Cause:
-  - B8's door frames were still separate generations, so the dissolve blended two shapes of the same sign.
-  - The track had entrances, but nothing happened once a dish was on screen.
-  Rule:
-  - Build every keyframe as a chain: crop the previous one (`chain-crop.py`), have the image model restore it with nothing moved, check the geometry (`chain-check.py`), then paste every child back into its parent (`chain-backprop.py`).
-  - Check every sign by eye: the model rewrote the brand as "Casa D'Isola" on three frames. An edit with the real logo as a second image fixed it, and the check passed again.
-  - Each dish gets its own entrance and its own `moment` (sheen, steam, bounce, tilt, turn, or `parts` dropped one by one), and its words arrive one by one (`wordReveal`).
-  - Dishes carry no numbers; the owner asked.
-  - On a phone, the dish text sits at the bottom, above the action bar, so it never covers the plate. The prev/next arrows are hidden: the scroll moves the dishes.
-  Evidence: chain checks 595–1473 matches (one step 255, second try); sideways jerk p95 0.58 px, max 0.89 px at 1920.
-  Status: fixed in assets/journey-engine.js (moment, parts, wordReveal) and scripts/depth-dolly/ (chain-crop, chain-check, chain-backprop, plate-shadow --like)
-
-- 2026-12-21 · benchmark casa-de-ander B-extended 2 (/bx2) · 27" monitor review of /bx
-  Defect: the owner saw these on a 27" monitor:
-  - on the first scroll, the awning, the wall and the door posts slid into the dining room, and the door still broke up;
-  - the image pixelated;
-  - the scroll from the room to the table felt empty;
-  - the dishes never stopped: two half dishes and an empty centre.
-  Cause:
-  - The depth render warps every depth edge; with chained frames it is not needed.
-  - The 1080p video, and 2× steps, magnified the parent 2× before the child took over.
-  - `chain-backprop.py` took the high-pass of a zero-padded warp, so a hard, lighter rectangle showed on the awning.
-  - A silent scene of 1 vh with nothing arriving.
-  - Track items rested only at one point.
-  Rule:
-  - Show chains with the engine's `chain` mode (canvas, stills up to 3840 px, decoded off the main thread at the size the screen needs). Keep steps at 1.4× or less.
-  - In backprop, warp with `BORDER_REPLICATE` and match each child's tones to its parent first.
-  - Keep the descent to the table short, and bring the dishes' heading with it.
-  - `track.rest` (about 0.55) holds each dish still and centred, the same going up as going down. The words leave over the whole change. `track.snap` glides to the nearest dish when the scroll stops between two.
+  - A journey through places with no video budget is a chain shown with the engine's `chain` mode (`scripts/depth-dolly/README.md`, chain route):
+    - each keyframe is a restoration of a crop of the previous one, checked geometrically, with tones and detail propagated between them;
+    - steps of 1.4× or less;
+    - stills up to 3840 px, decoded off the main thread.
+  - Check every sign and logo by eye.
+  - Use the depth render only for one still, and check its edges.
+  - Dishes: `track.rest` and `track.snap`, their own `enter` and `moment`, baked shadows, and no numbers.
+  - The chain mode has no motion between stills. For a demo meant to close a client, propose a paid video generator from the same chain.
   Evidence:
   - 1:1 captures at 2560×1440 are sharp.
-  - Going down and up, 41 of 41 dish positions are identical; a dish is still at 56 % of positions.
-  - Snap from 1.45 lands on 1.000.
-  - Pages are 14.2 MB desktop and 8.4 MB mobile (video 0).
-  - journey-qa: 0 FAIL. It flags the dish changes as "jumps" because the rests have zero motion around them.
-  - Desktop pacing p95 is 33 ms in this container, which has no GPU: two 2000-px draws cost about 8 ms in software. Mobile pacing p95 is 16.8 ms.
-  Status: fixed in assets/journey-engine.js (chain, track.rest, track.snap) and scripts/depth-dolly/ (chain-backprop tones and border fix, chain-pack.py)
+  - 41 of 41 dish positions are identical going down and up.
+  - journey-qa: 0 FAIL. The dish changes count as "jumps" by design.
+  - The page weighs 14.2 MB on desktop and 8.4 MB on mobile.
+  - Pacing p95 is 16.8 ms on mobile. On desktop it is 33 ms in a container without a GPU; it has not been measured on a real GPU.
+  - Earlier fixes along the way: `upscale.py` clips before casting to uint8; `chain-backprop.py` warps with `BORDER_REPLICATE`, so it leaves no hard rectangle.
+  - The owner chose this version for the demo on 2026-12-21. The details of each round are in casa-de-ander's git history (`bench/journey-engine`).
+  Status: fixed in assets/journey-engine.js (chain, track.rest, track.snap, moment, parts, wordReveal) and scripts/depth-dolly/ (chain-*.py, upscale, plate-shadow); promoted to scripts/depth-dolly/README.md
