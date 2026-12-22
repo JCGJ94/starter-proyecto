@@ -13,7 +13,7 @@ A reference video is never required. Good still images are enough: current image
 | E. Reference video input | a reference clip | extracting a direction and motion intent | rights of the clip; inspiration only |
 | F. Chained flight | an image-to-video model with start **and** end frame control | one continuous camera journey through several scenes, no cuts | several generations; budget and seam QA required |
 | G. Video to interaction | route C, D, or F plus a planned final frame | a scroll journey that ends on a stage where the visitor interacts (products, dishes, configurator) | registration between video and DOM layers |
-| H. Photo walk | one straight photo of the room and one of the table from above; optionally the street; an image model that edits photos, or shots with things taken away | from the street to the table of one real place, with real perspective and no video | a few measures per photo; WebGL2, with stills where it is missing |
+| H. Photo walk | a photo of the room, optionally one of the street, and an image model that edits photos; or straight shots, and the same ones with things taken away | from the street to the table of one real place, with real perspective and no video | a few measures per photo; WebGL2, with stills where it is missing |
 | I. Item assembly | one photo of each item from straight above, and the same one emptied step by step | dishes or products that put themselves together when the scroll lands on them | one or two edited pictures per item |
 
 Every route ends with: poster image, reduced-motion behavior, failure fallback, and an asset manifest entry.

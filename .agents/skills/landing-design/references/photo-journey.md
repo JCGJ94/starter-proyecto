@@ -27,10 +27,28 @@ The visitor scrolls from the street, through the door, to a table seen from abov
 |---|---|
 | Inside | taken from the door, straight and level, with the whole table in the middle. No door frame in it: crop it off |
 | Table | its top from straight above, nothing else in the picture, cropped to the shape of the real table |
-| Street, optional | the front, squarely, with the door open and the same room behind. Without it the walk starts inside: leave `street` out |
+| Street, optional | the front, squarely, with the door open, the same room behind and wall on both sides of the door: a phone shows only the middle, as wide as 0.46 of the height. Without this photo the walk starts inside: leave `street` out |
 | Items | one square photo each, from straight above, the whole plate with some plain background |
 
-If only the table from above is missing, order it from the inside photo (below). If the inside photo is missing, this route is not possible: use another one from `media-pipeline.md`.
+Without any photo of the inside this route is not possible: use another one from `media-pipeline.md`.
+
+**A client's photos are rarely like that**: they are taken at an angle, with hands, people and captions. Order the one you need from the real one, attached (the command is in step 2). Its sentence:
+
+| Photo | Sentence |
+|---|---|
+| Inside | Show this same room from its open doorway, looking straight in: camera level, at the height of the eyes, the vanishing point in the middle of the picture; floor, both side walls, ceiling and back wall in sight. In the middle, close to the camera and whole, [a table like those in the photo], bare, its long side towards the camera, nothing round it. No door frame. |
+| Table | (attach the inside) Show the top of the table in the middle from straight above, so close that the wood fills the picture up to its four edges, with its boards running from left to right. Nothing on it, no reflections, no shadows. |
+| Street | (attach the inside too) Show the house of the first photo from across the street, squarely in front of its open door: camera level, at the height of the eyes. The doorway is in the middle, a quarter of the picture wide, with the house on both sides, and nothing covers it. Through it the room of the second photo is seen, exactly that room, well lit. |
+| Item | Show this same dish from straight above, the camera pointing exactly down. The whole plate is seen, centred, with 5% of plain light-grey background round it. |
+
+```text
+Use your image generation tool to create one photograph from the attached one, and save it as [name].png in the current directory, [1536x1024; an item, 1536x1536].
+[The sentence.]
+It must be the same [room]: [what is seen in the real photo, thing by thing: material, colour, place, and how many]. Nothing is added and nothing is missing. Soft natural light, sharp everywhere, no people, no hands, no text except the signs of the place, letter by letter.
+When it is done, compare it with the attached photo, thing by thing; if something is different, make it again. Reply with only the file name.
+```
+
+Look at each result next to the real photo: the same food and the same amount, the same furniture, the signs letter by letter. They show what the client sells: the owner approves them before they are published.
 
 Put them in a folder that is not published (`assets/source/journey/`) and look at each one. Write down what stands or hangs in front of the walls, and the order in which a person would put each item together.
 
@@ -82,19 +100,20 @@ Every photo and every generated picture goes into the asset manifest, and the pa
       { "name": "lamp", "z": 2.6, "at": [[590, 255, 676, 360]], "thread": [[[633, 95], [633, 261]]] },
       { "name": "bench", "at": [[1021, 556, 1371, 739]], "touch": [[1033, 640], [1177, 727], [1359, 727]] }],
     "table": { "top": [[528, 623], [1008, 623], [1104, 680], [432, 680]], "foot": 915, "picture": "table.jpg",
-      "at": [[[522, 616], [1009, 622], [1105, 680], [1105, 922], [425, 922], [425, 676]]] } },
+      "legs": [[432, 720, 480, 915], [1056, 720, 1104, 915], [[557, 623], [591, 623], [562, 791], [528, 791]], [[979, 623], [945, 623], [974, 791], [1008, 791]]] } },
   "street": { "steps": ["street.jpg", "street-empty.png"], "vp": [720, 560], "door": [582, 380, 818, 760],
     "things": [{ "name": "planter", "at": [[850, 660, 1210, 870]], "touch": [1030, 850] }] } }
 ```
 
 | Measure | How to find it |
 |---|---|
-| `vp` | where the lines that go away from you meet: follow two joints of the floor, or the tops of both side walls, until they cross. In the street photo, the height of the eyes: usually that of the photo inside, seen through the door |
+| `vp` | where the lines that go away from you meet: follow two joints of the floor until they cross (if the ceiling gives another point, the floor is right). In the street photo, the height of the eyes: usually that of the photo inside, seen through the door |
 | `back` | the back wall: floor on the left, up and over the ceiling (more points if it slopes), floor on the right |
 | `things` | from the farthest to the nearest. `at`: a box with some room around, or an outline where it crosses another thing. A row of chairs or tables along a wall is one thing |
 | `touch` | where it touches the floor, a wall or the ceiling: one point if it faces you; two or more along its base if it goes away from you |
 | `z` | instead of `touch`, for what hangs from a point that is not seen: 1 is the door, and what stands under it has the same |
 | `top`, `foot` | the corners of the table top (far left, far right, near right, near left), and the height at which its near legs touch the floor |
+| `legs` | a box exactly round each leg of the table, the ones at the back too; an outline if it slants. A cloth, or a single foot: leave it out |
 | `door` | the opening in the street photo, exact |
 
 Then `look.mjs measures walk.json measures.jpg`: every line must lie on what it names. The blue lines must follow the edges between walls, floor and ceiling. Correct until they do; the rest depends on it.
@@ -105,7 +124,7 @@ Then `look.mjs measures walk.json measures.jpg`: every line must lie on what it 
 node scripts/photo-journey/walk.mjs walk.json && node scripts/photo-journey/look.mjs walk <the folder "to">
 ```
 
-A normal room gives a focal length between 20 and 60 mm and a table with its real proportions. Look at `look-walk.jpg`, frame by frame, and fix the JSON with the table of symptoms. Never retouch by hand what the scripts write.
+A normal room gives a focal length between 20 and 60 mm and a table with its real proportions. Look at `look-walk.jpg`, frame by frame, and at `look-cut.jpg`, all that was cut out on a loud colour: a broken chair shows there first (scraps of wall or floor round a thing do no harm: they lie on that same wall or floor). Fix the JSON with the table of symptoms. Never retouch by hand what the scripts write.
 
 ### 5. Build the items
 
@@ -121,7 +140,7 @@ Write `items.json` (the header of `items.mjs` has every field), check it with `l
 node scripts/photo-journey/items.mjs items.json && node scripts/photo-journey/look.mjs items <the folder "to">
 ```
 
-With more than four or five items, finish one of each kind first (loose pieces, a pile, a stew), show it, and then do the rest. Pieces that touch are told apart where they narrow. Those that must still be separated get a shape each in `split`. Sauces are never dropped: `ladle` (a stew), `spoon` (spread under the food), `lines` (poured on top).
+With more than four or five items, finish one of each kind first (loose pieces, a pile, a stew), show it, and then do the rest. Pieces that touch are told apart where they narrow. Those that must still be separated get an outline each in `split`. Look at `look-cut.jpg` here too. Sauces are never dropped: `ladle` (a stew), `spoon` (spread under the food), `lines` (poured on top).
 
 ### 6. The page
 
@@ -147,7 +166,7 @@ Change the tokens, the texts and the order of the items. Keep the numbers: they 
 
 - In the page, on a desktop, a phone, a tablet and a phone lying down: the walk forward and back, every item half assembled and finished, a scroll that stops between two items (it must land on the next one).
 - Without WebGL and with `Save-Data`: photos instead of the walk. With reduced motion: a still page with every item. The template already does all three.
-- A machine without a graphics card shows the photos, not the walk: add `force: true` to `buildWalk` only while testing, and start Chromium with `--use-angle=swiftshader --enable-unsafe-swiftshader`.
+- `node scripts/journey-qa.mjs <url> --cta <selector>`. A machine without a graphics card shows the photos, not the walk: add `--gl software`. For your own screenshots there, `force: true` in `buildWalk`, only while testing, and Chromium with `--use-angle=swiftshader --enable-unsafe-swiftshader`.
 - Smoothness and Safari need a real phone. Say so if it was not tried.
 
 ## Symptoms
@@ -155,13 +174,15 @@ Change the tokens, the texts and the order of the items. Keep the numbers: they 
 | What is seen | Cause | Fix |
 |---|---|---|
 | `another view: ask for it again` | the model made a new picture | repeat the order; make the list of what stays longer |
-| A thing has holes or loses a leg | it has the colour of what is behind it | an exact outline in `whole` |
+| A thing or a piece has holes or loses a part | it has the colour of what is behind it | the exact outline of that part in `whole` |
+| `something else went away` | no outline holds it: a cable, a plant, a wide `at` that is not wide enough | widen the nearest outline or add a thing. A strip of the floor can stay |
+| On a phone the house is not seen at the start | the door is wider than what a phone shows (the script says so) | a street photo from farther away |
 | A piece of the table floats next to a chair | two outlines cross (the script says which) | an outline along the edge of the nearer one, instead of a box |
 | A thing slides over the floor as the camera moves | its depth is wrong | put `touch` where it really meets the floor |
 | The walls bend or the floor does not meet them | `vp` or `back` are off | check them with `look.mjs measures` |
 | `the table does not fit` | corners, `foot`, or `table.jpg` not cropped to the real table | measure closer; crop the photo |
 | The first view is not the photo | `door` or the `vp` of the street are off | measure closer |
-| Two pieces fall as one, or one falls broken | they touch, or it has a neck | a shape for each in `split` |
+| Two pieces fall as one, or one falls broken | they touch, or it has a neck | the outline of each in `split` |
 | A bit of the plate falls with a piece | the empty plate is not quite the same | ask for that step again |
 
 ## Without an image model

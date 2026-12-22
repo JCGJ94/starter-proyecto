@@ -57,8 +57,8 @@ Las skills viven en `.agents/skills/` (estándar Agent Skills, las leen Codex, P
 
 > Haz la landing con el recorrido de fotos. Las fotos están en `<carpeta>`.
 
-- Fotos: el interior recto desde la puerta, la mesa desde arriba y cada plato desde arriba. La fachada es opcional.
-- Herramientas: `sharp`, `playwright` y un modelo que edite fotos. Sin ese modelo, sirven las mismas fotos hechas quitando cosas.
+- Fotos: el interior y cada plato; la fachada es opcional. Valen las de redes sociales, aunque estén torcidas: el modelo de imágenes las endereza y tú les das el visto bueno.
+- Herramientas: `sharp`, `playwright` y un modelo que edite fotos. Sin ese modelo hacen falta fotos rectas, y otras iguales hechas quitando cosas.
 - Detalle: `.agents/skills/landing-design/references/photo-journey.md`.
 
 ## OpenCode
