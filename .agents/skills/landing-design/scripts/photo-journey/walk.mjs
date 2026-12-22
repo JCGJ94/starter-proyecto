@@ -34,7 +34,7 @@ async function apart({ steps, things = [] }) {
     const mine = things.filter((t) => (t.step ?? 0) === s); if (!mine.length) stop(`nothing is said to leave between ${steps[s]} and ${steps[s + 1]}`);
     const of = (list) => drawn(list, W, H, k), where = await of(mine.flatMap((t) => t.shapes)), { picture, moved } = align(now, await read(here(steps[s + 1]), W, H), where);
     console.log(`${steps[s + 1]}: ${round(moved / k, 1)} px out of place${moved > 0.5 ? ', put back' : ''}`); if (moved > 0.05 * W) stop('that is another view: ask for the picture again');
-    const p = peel(now, picture, { where, fine: await of(mine.flatMap((t) => t.thread ?? [])), whole: await of(mine.flatMap((t) => t.whole ?? [])), k });
+    const p = peel(now, picture, { where, fine: await of(mine.flatMap((t) => t.thread ?? [])), whole: await of(mine.flatMap((t) => t.whole ?? [])), solid: true, k });
     // where two outlines cross, a pixel goes to the last one of the list: the nearer thing, which hides the other
     const areas = await Promise.all(mine.map(async (t) => { const m = await of(t.shapes); return { t, m, n: m.reduce((a, b) => a + b, 0) }; })), owner = new Int16Array(W * H).fill(-1);
     areas.forEach(({ t, m }, j) => { const both = new Map(); for (let i = 0; i < W * H; i++) if (m[i]) { if (owner[i] >= 0 && p.alpha[i] > 0.5) both.set(owner[i], (both.get(owner[i]) ?? 0) + 1); owner[i] = j; }

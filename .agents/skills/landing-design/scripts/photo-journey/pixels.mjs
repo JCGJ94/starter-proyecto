@@ -93,18 +93,22 @@ export function align(a, b, skip = null) {
 /**
  * What a has and b, the same picture without some things, has not. where: the only place to look; fine: the part of it where
  * even a thread counts (a lamp's cable); whole: the part that is a thing anyway, even if it looks like what is behind;
- * crumb: what is smaller than this share of the biggest thing stays where it is. Returns
+ * crumb: what is smaller than this share of the biggest thing stays where it is; solid: furniture, whose side may be almost the
+ * colour of the wall behind. Without it that side is taken for a change of light, as the shadow round a piece of food. Returns
  *   mask, alpha   the things
  *   color         their own colour, without what showed through their edges
  *   below         b made good: a's own pixels wherever nothing was taken away. color over below is a again
  */
-export function peel(a, b, { where = null, fine = null, whole = null, over = 26, k = 1, small = 90, crumb = 0 } = {}) {
-  const { W, H } = a, n = W * H, r = Math.max(1, Math.round(k)), known = new Float32Array(n), gap = new Float32Array(n * 3), diff = new Float32Array(n); let shift = null, D, m;
+export function peel(a, b, { where = null, fine = null, whole = null, over = 26, k = 1, small = 90, crumb = 0, solid = false } = {}) {
+  const { W, H } = a, n = W * H, r = Math.max(1, Math.round(k)), known = new Float32Array(n), gap = new Float32Array(n * 3), diff = new Float32Array(n); let shift = null, D, m, hue = null;
+  if (solid) { hue = new Float32Array(n); for (let i = 0; i < n; i++) { let ab = 0, bb = 1, v = 0; for (let c = 0; c < 3; c++) { ab += a.d[i * 4 + c] * b.d[i * 4 + c]; bb += b.d[i * 4 + c] ** 2; }      // what is left once b is darkened as much as it takes: 0 in a shadow
+    for (let c = 0; c < 3; c++) v = Math.max(v, Math.abs(a.d[i * 4 + c] - Math.min(1, ab / bb) * b.d[i * 4 + c])); hue[i] = v; } hue = soften(hue, W, H, r, 1); }
   for (const limit of [2 * over, over]) {     // the light of b may not be quite the same: it is measured where nothing changes
     for (let i = 0; i < n; i++) { let v = 0; for (let c = 0; c < 3; c++) v = Math.max(v, Math.abs(a.d[i * 4 + c] - b.d[i * 4 + c] - (shift ? shift[i * 3 + c] : 0))); diff[i] = v; }
     D = soften(diff, W, H, r, 1); m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = whole?.[i] || (D[i] > limit && (!where || where[i])) ? 1 : 0;
-    const near = grow(m, W, H, 12 * r); for      // the edge of a thing stains what is round it in a compressed photo
-      (let i = 0; i < n; i++) { known[i] = near[i] || a.d[i * 4 + 3] < 250 ? 0 : 1; for (let c = 0; c < 3; c++) gap[i * 3 + c] = known[i] ? clamp(a.d[i * 4 + c] - b.d[i * 4 + c], -60, 60) : 0; }
+    if (solid) { const all = Uint8Array.from(D, (v, i) => (m[i] || (v > over && hue[i] > over && (!where || where[i])) ? 1 : 0)); for (const q of islands(all, W)) if (q.some((i) => m[i])) for (const i of q) m[i] = 1; }
+    const near = grow(m, W, H, 4 * r);
+    for (let i = 0; i < n; i++) { known[i] = near[i] || a.d[i * 4 + 3] < 250 ? 0 : 1; for (let c = 0; c < 3; c++) gap[i * 3 + c] = known[i] ? clamp(a.d[i * 4 + c] - b.d[i * 4 + c], -60, 60) : 0; }
     shift = spread(gap, known, W, H, 3);
   }
   // what b drew again a little differently (a joint, a beam) is a thread, not a thing; a shine that both have is no hole

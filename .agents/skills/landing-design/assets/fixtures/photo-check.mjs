@@ -88,6 +88,7 @@ check('walk.mjs finds the table', near(tw, 840, 5) && near(td, 700, 8) && near(t
 if (!w.code) {      // the table hides a corner of the bench: that corner is the table's
   const { scene } = await import(path.join(out, 'walk/scene.js')), none = () => {}; let part; scene.layers({ layer: none, room: none, flat: none, piece: none, quad: none, smooth: none, strips: (p) => { part = p; } });
   const cut = sharp(path.join(out, 'walk/cut.webp')), size = await cut.metadata(), [left, top, width, height] = [part[4] * size.width, part[5] * size.height, part[6] * size.width, part[7] * size.height].map(Math.round), d = await cut.extract({ left, top, width, height }).raw().toBuffer(); let wood = 0; for (let j = 0; j < d.length; j += 4) if (d[j + 3] > 128 && d[j] > 1.5 * d[j + 2]) wood++;
+  const whole = +w.text.match(/bench: (\d+)%/)?.[1]; check('a thing almost the colour of the wall stays whole', near(whole, 63, 3), `${whole}% of its outline`);
   check('a thing never takes what is in front of it', w.text.includes('bench and table cross') && wood < 60, `${wood} px of the table in the bench`);
 }
 const { items } = i.code ? { items: {} } : await import(path.join(out, 'items/items.js'));
