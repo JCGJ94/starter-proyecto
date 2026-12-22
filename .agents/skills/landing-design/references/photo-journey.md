@@ -128,7 +128,11 @@ Pieces that touch are told apart where they narrow. Those that must still be sep
 Start from the template, or mount the same configuration in the project's framework:
 
 ```tsx
-'use client';   // React / Next.js. Import the two modules, scene.js and items.js as in the template
+'use client';   // React / Next.js, strict TypeScript. The configuration is the template's, with these three lines typed
+import { buildWalk } from './photo-walk.js';            // photo-assembly.js, scene.js and items.js in the same way
+const walk = (host: HTMLElement, opts: object) => buildWalk(host, { scene, base: '/journey/walk', ...opts });
+const assemble = (id: string) => () => buildAssembly(items[id as keyof typeof items], '/journey/items');
+
 useEffect(() => {
   let journey: { destroy(): void } | null = null, gone = false;
   import('./journey-engine.js').then((m) => { if (!gone) journey = (m.mountJourney ?? m.default.mountJourney)(ref.current, config); });

@@ -79,6 +79,7 @@ void main(){ float z=vt.z;
   if(e.x>0.){ vec2 d=vt.xy-e*z, o=max(d/(1.-e),-d/e); float n=max(o.x,o.y); if(z<n) z=2.*n-z; f=texture(s,d/z+e,-.5)*a; }
   else f=texture(s,vt.xy/z,-.5)*a; }`;
 
+/** @param {HTMLElement} host @param {any} options scene, base and what the engine gives */
 export function buildWalk(host, { scene, base, isMobile, isTall, onReady, onFail, force = false }) {
   const { f: F, vp, size, open, close, keys: KEYS, textures, clear = [0.1, 0.07, 0.05] } = scene, FIRST = KEYS[0][0], LAST = KEYS.at(-1)[0];
   const canvas = document.createElement('canvas');
