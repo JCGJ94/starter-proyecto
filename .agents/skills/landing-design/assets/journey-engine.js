@@ -1,6 +1,6 @@
 /* ============================================================================
    journey-engine.js — scroll-scrubbed camera journey + interactive stage
-   Part of the landing-design skill (routes F and G in references/media-pipeline.md).
+   Part of the landing-design skill (routes F to I in references/media-pipeline.md).
 
    Derived from scrub-engine.js in scroll-world (https://github.com/oso95/scroll-world),
    MIT License, Copyright (c) 2026 cyw. The original notice is in
@@ -37,7 +37,7 @@
        tail: 0.35,               // scroll (vh) holding the last frame when there is no stage
        keepLastCopy: false,      // no stage: the last scene's copy fades out with the clip's end
        maxClipMB: 10,            // console warning when a fetched clip is larger
-       mode: 'auto',             // 'auto' | 'video' | 'stills' | 'stacked'
+       mode: 'auto',             // 'auto' | 'video' | 'stills' (only photos: items arrive finished) | 'stacked'
        headingLevel: 2,          // heading level of each scene title
        focus: { x: 50, y: 42 },  // object-position (%) shared by stills, clips and stage
        focusMobile: { x: 50, y: 46 },
@@ -69,6 +69,11 @@
          sway: 0.004,                        // optional drift of the camera (share of the view)
        },                                    // with chain, give each section frames: [from, to] (stations,
                                              // fractions allowed); clips and connectors are not used
+       walk: (host, opts) => buildWalk(host, { scene, base: '/journey/walk', ...opts }),
+                                             // optional: the same camera through photos laid on a hidden relief
+                                             // (photo-walk.js, references/photo-journey.md). Sections take frames:
+                                             // [from, to] of its 0..10. Without WebGL the chain takes over, or the
+                                             // sections' stills if there is no chain
        connectors: [url | null, ...],        // length = sections.length - 1; null = direct crossfade
        connectorsMobile: [url | null, ...],  // optional, same length
        stage: {                              // optional, route G
@@ -86,19 +91,21 @@
                                              // 'spin' 'drop' 'slam' 'rise' 'flip' 'bloom' 'swirl' 'glide' 'skid'
                                              // 'settle' (default 'glide'); give each item its own.
                                              // Items get no CSS filter in track mode: bake the shadow
+                                             // into the image (scripts/depth-dolly/plate-shadow.py)
                                              // moment: what happens while it rests (scrubbed): 'sheen'
                                              // (a light sweep), 'steam' (soft puffs), 'bounce' (lands
                                              // with a hop), 'tilt', 'turn', or 'parts' with parts: [url]
                                              // (layers, same square canvas as image, dropped one by one
                                              // onto it: image is then the dish without those parts)
-                                             // into the image (scripts/depth-dolly/plate-shadow.py)
+                                             // assemble: () => assembly, instead of parts: it draws the item
+                                             // piece by piece until it is its image (photo-assembly.js)
          track: {                            // optional: items advance with the scroll (no clicks needed)
            per: 0.8,                         // viewport heights of scroll per item
            hold: 0.5,                        // scroll held on the last item before the page goes on
            rest: 0.55,                       // optional 0..0.8: share of each item's scroll it rests, still and
                                              // centred (0 = only at one point). Same going up as going down
            snap: false,                      // optional: when the scroll stops between two items, glide to the
-                                             // nearest one
+                                             // one it was going to
            strip, stripMobile,               // optional long table that pans with the items. Leave it out
                                              // to keep the table still and move only the items (reads as
                                              // one surface; a panning strip reads as a sheet over it)
@@ -140,6 +147,10 @@
     const coarse = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
     const smallMQ = window.matchMedia('(max-width: 860px)');
     const isMobile = () => coarse || smallMQ.matches;
+    // isMobile: how heavy the pictures can be. isTall: which way the screen stands. The stage takes the shape of what comes
+    // before it: the walk follows the screen, clips and chains come in two sizes
+    const isTall = () => window.innerHeight > window.innerWidth;
+    const tallStage = () => (config.walk ? isTall() : isMobile());
 
     const conn = navigator.connection || {};
     const saveData = !!conn.saveData || /(^|-)2g$/.test(conn.effectiveType || '');
@@ -225,7 +236,8 @@
     // ========================================================================
     function mountPinned() {
       const CHAIN = MODE === 'video' && config.chain && (config.chain.frames || []).length > 1 ? config.chain : null;
-      const useVideo = MODE === 'video' && !CHAIN;
+      const WALK = MODE === 'video' && config.walk;
+      const useVideo = MODE === 'video' && !CHAIN && !WALK;
       const DIVE_W = config.diveScroll || 1.3;
       const CONN_W = config.connScroll || 0.9;
       const CROSSFADE = (config.crossfade != null) ? config.crossfade : 0.08;
@@ -282,15 +294,19 @@
         const img = el('img', 'lj-scene__still'); img.alt = ''; img.decoding = 'async';
         const poster = (isMobile() && s.stillM) ? s.stillM : s.still;
         const set = (isMobile() && s.setM) ? s.setM : s.set;
-        const keep = !CHAIN || s === SEGMENTS[0];     // chain: only the first poster, until frame 0 is drawn
-        if (set && keep) { img.srcset = set; img.sizes = '100vw'; }
-        if (poster && keep) img.src = poster;
+        if (set) { img.srcset = set; img.sizes = '100vw'; }
+        if (poster) img.src = poster;
         scene.appendChild(img); stageEl.appendChild(scene);
         Object.assign(s, { el: scene, img, video: null, url: null, hasClip: false, loading: false,
           ready: false, cur: 0, target: 0, visible: false });
       });
 
-      const chainApi = CHAIN ? buildChain(stageEl) : null;
+      const walkApi = WALK ? WALK(stageEl, {
+        isMobile, isTall,
+        onReady: () => { stageEl.classList.add('has-chain'); },
+        onFail: () => { stageEl.classList.remove('has-chain'); chainApi = CHAIN ? buildChain(stageEl) : null; if (chainApi) chainApi.layout(); read(); },
+      }) : null;
+      let chainApi = walkApi || (CHAIN ? buildChain(stageEl) : null);
 
       const copies = [], dots = [];
       SECTIONS.forEach((s, i) => {
@@ -324,10 +340,11 @@
 
       // ---- math ----
       const lingerEase = (x, L) => { const c = x - 0.5; return (1 - L) * x + L * (4 * c * c * c + 0.5); };
-      let vh = window.innerHeight, maxY = 0, activeIndex = -1, ticking = false, running = false;
-      let laidOutW = window.innerWidth, userReady = false, destroyed = false;
+      let vh = window.innerHeight, maxY = 0, activeIndex = -1, ticking = false, running = false, readAt = 0, awake = false;
+      let laidOutW = window.innerWidth, userReady = false, destroyed = false, seenY = 0;
 
       function layout() {
+        const was = vh, inside = seenY > 0 && seenY < maxY;
         vh = window.innerHeight;
         laidOutW = window.innerWidth;
         viewport.style.height = vh + 'px';
@@ -339,6 +356,8 @@
         SEGMENTS.forEach((s) => { s.img.style.objectPosition = op; if (s.video) s.video.style.objectPosition = op; });
         if (stageApi) stageApi.layout();
         if (chainApi) chainApi.layout();
+        // all of it is measured in screen heights: turning the phone leaves the visitor at the same point
+        if (vh !== was && inside) window.scrollTo({ top: containerTop() + seenY * vh / was, behavior: 'instant' });
         read();
       }
 
@@ -376,13 +395,16 @@
           .catch((err) => { s.loading = false; console.warn('[journey] clip failed, keeping still:', err.message); });
       }
 
+      function wake() { if (!ticking) { ticking = true; requestAnimationFrame(read); } }
       function read() {
         ticking = false;
         if (destroyed) return;
-        const yRaw = -container.getBoundingClientRect().top;
+        const now = performance.now(), dt = awake ? (now - readAt) / 1000 : 1 / 60;   // the first frame after a pause is a normal one
+        readAt = now; awake = false;
+        const yRaw = seenY = -container.getBoundingClientRect().top;
         const y = clamp(yRaw, 0, maxY);
         // at rest on the hero, the full-resolution still covers the clip's first frame
-        if (!CHAIN && SEGMENTS[0].el && (SEGMENTS[0].set || SEGMENTS[0].setM)) SEGMENTS[0].el.classList.toggle('is-rest', y < 2);
+        if (!CHAIN && !WALK && SEGMENTS[0].el && (SEGMENTS[0].set || SEGMENTS[0].setM)) SEGMENTS[0].el.classList.toggle('is-rest', y < 2);
         const fade = Math.max(1, CROSSFADE * vh);
         const lastEnd = SEGMENTS[NSEG - 1].end;
         let ci = 0;
@@ -396,9 +418,10 @@
           const e = s.linger ? lingerEase(local, s.linger) : local;
           chainApi.setTarget(y < s.start ? fr[0] : fr[0] + (fr[1] - fr[0]) * e);
         }
+        const drawn = chainApi && stageEl.classList.contains('has-chain');     // until then the stills show, scene by scene
         for (let i = 0; i < NSEG; i++) {
           const s = SEGMENTS[i];
-          if (chainApi) { s.visible = false; continue; }
+          if (drawn) { s.visible = false; continue; }
           if (yRaw > s.start - 1.6 * vh && yRaw < s.end + 1.6 * vh) loadClip(s);
           const local = clamp((y - s.start) / (s.end - s.start));
           s.target = s.linger ? lingerEase(local, s.linger) : local;
@@ -415,7 +438,8 @@
           }
         }
 
-        const stageOp = STAGE ? smooth((y - lastEnd) / Math.max(1, STAGE_FADE * vh)) : 0;
+        const at = TRACK ? follow(y - lastEnd, dt) : 0;      // during the fade the first item slides in from off screen (-1 → 0)
+        const stageOp = STAGE ? smooth(TRACK ? at + 1 : (y - lastEnd) / Math.max(1, STAGE_FADE * vh)) : 0;
 
         let veil = 0;
         for (let i = 0; i < N; i++) {
@@ -465,13 +489,7 @@
             emit('stage', { active });
           }
           if (stageOp > 0 || yRaw > lastEnd - 2 * vh) stageApi.preload();
-          if (TRACK) {
-            // during the fade the first item slides in from off screen (-1 → 0), solid all the way
-            const f = STAGE_FADE > 0 ? (y - lastEnd) / (STAGE_FADE * vh) : 1;
-            const raw = f < 1 ? f - 1 : (y - lastEnd - STAGE_FADE * vh) / (TRACK_PER * vh);
-            stageApi.setProgress(raw > 0 ? restMap(raw) : raw, raw, REST);
-            if (TRACK.snap) armSnap(y, lastEnd);
-          }
+          if (TRACK) { stageApi.setProgress(at); if (stageApi.play(dt)) { awake = true; wake(); } }
         }
 
         if (progressFill) progressFill.style.transform = 'scaleX(' + clamp(y / (lastEnd || 1)).toFixed(4) + ')';
@@ -485,24 +503,48 @@
         const n = Math.floor(p), fr = p - n, h = REST / 2;
         return n + (fr < h ? 0 : fr > 1 - h ? 1 : smooth((fr - h) / (1 - REST)));
       }
-      // optional snap: when the scroll settles between two items, glide to the nearest rest
-      let snapTimer = 0, snapping = false;
-      function armSnap(y, lastEnd) {
-        clearTimeout(snapTimer);
-        if (snapping) return;
-        const raw = (y - lastEnd - STAGE_FADE * vh) / (TRACK_PER * vh);
-        const n = STAGE.items.length;
-        if (raw < 0 || raw > n - 1) return;
-        const fr = raw - Math.floor(raw), h = REST / 2;
-        if (fr <= h || fr >= 1 - h) return;                    // already resting
-        snapTimer = setTimeout(() => {
-          const k = clamp(Math.round(raw), 0, n - 1);
-          snapping = true;
-          window.scrollTo({ top: containerTop() + lastEnd + (STAGE_FADE + k * TRACK_PER) * vh, behavior: 'smooth' });
-          setTimeout(() => { snapping = false; }, 700);
-        }, 220);
+      // where the stage is `px` after the walk: -1 the bare table, then a whole number for each item at rest
+      const stageAt = (px) => (px < STAGE_FADE * vh ? clamp(px / (STAGE_FADE * vh)) - 1
+        : restMap(Math.min(STAGE.items.length - 1, (px - STAGE_FADE * vh) / (TRACK_PER * vh))));
+      const restPx = (k) => (k < 0 ? -1 : (STAGE_FADE + Math.max(k, 0.1) * TRACK_PER) * vh);
+
+      // track.snap: landing. The stage follows the scroll through a spring. When the scroll slows down between two rests, the
+      // stage goes on by itself to the next one, the way the visitor was going. The page is moved there only once everything is
+      // still, which changes nothing on screen: the scroll is never taken from the visitor's hands. And it is only moved
+      // onwards: a change hardly begun is undone on the stage alone, so that small steps (arrow keys) add up.
+      let at = null, speed = 0, lastPx = 0, dir = 1, back = 0, slow = 0, still = 0, land = null, finger = false;
+      function follow(px, dt) {
+        const to = stageAt(px), d = px - lastPx, n = Math.floor(to), t = to - n;       // t: share of the change already done
+        lastPx = px;
+        if (!TRACK.snap || at === null) { at = to; return at; }
+        if (d * dir > 0) back = 0;
+        else if ((back += Math.abs(d)) > 4) { dir = -dir; back = 0; land = null; }      // turned round, not just a tremble
+        slow = !finger && Math.abs(d) < 0.3 * vh * dt ? slow + dt : 0;
+        still = !finger && !d ? still + dt : 0;
+        if (slow > 0.1 && (t || land !== null)) land = (dir > 0 ? t > 0.12 : t > 0.88) ? n + 1 : n;
+        else if (!slow && land !== null && (land - to) * dir <= 0) land = null;         // on the move again, and past it
+        const goal = land === null ? to : land, w = land === null ? 22 : 8;             // close to the hand, or gliding
+        if (Math.abs(goal - at) > 1.5) at = goal - Math.sign(goal - at);                // a jump: only the last item is seen arriving
+        const a = at - goal, b = speed + w * a, e = Math.exp(-w * dt);                  // critically damped: no overshoot
+        at = goal + (a + b * dt) * e; speed = (b - w * (a + b * dt)) * e;
+        const there = Math.abs(at - goal) < 5e-4 && Math.abs(speed) < 5e-3;
+        if (there) { at = goal; speed = 0; }
+        const ahead = land !== null && (restPx(land) - px) * dir > 0;
+        if (there && ahead && still > 0.15) {
+          lastPx = restPx(land); land = null;
+          window.scrollTo({ top: containerTop() + SEGMENTS[NSEG - 1].end + lastPx, behavior: 'instant' });
+        } else if (!there || ahead || (t && land === null && !finger)) { awake = true; wake(); }
+        return at;
       }
-      cleanups.push(() => clearTimeout(snapTimer));
+      if (TRACK && TRACK.snap) {
+        // listened to on the element touched: if it is a word of a title that changes meanwhile, it is no longer in the page
+        // when the finger leaves, and window never hears about it
+        const leave = (e) => { finger = e.touches.length > 0; wake(); };
+        listen(window, 'touchstart', (e) => {
+          finger = true;
+          ['touchend', 'touchcancel'].forEach((type) => e.target.addEventListener(type, leave, { passive: true, once: true }));
+        }, { passive: true });
+      }
 
       // ---- chain: a camera through a chain of stills, drawn on a canvas ----
       function buildChain(host) {
@@ -651,7 +693,7 @@
       listen(window, 'pointerdown', onFirstGesture, { once: true, passive: true });
       listen(window, 'touchstart', onFirstGesture, { once: true, passive: true });
 
-      listen(window, 'scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(read); } }, { passive: true });
+      listen(window, 'scroll', wake, { passive: true });
       // URL bar show/hide fires resize on phones: relayout only when the width changes.
       listen(window, 'resize', () => { if (coarse && window.innerWidth === laidOutW) return; layout(); });
       listen(window, 'orientationchange', layout);
@@ -666,7 +708,7 @@
 
       // Switching reduced motion on at runtime: remount in stacked mode.
       const onReduce = () => {
-        if (!mqReduce.matches || config.mode === 'video') return;
+        if (!mqReduce.matches || (config.mode && config.mode !== 'auto')) return;
         api.destroy();
         const next = mountJourney(container, Object.assign({}, config, { mode: 'stacked' }));
         Object.keys(handlers).forEach((name) => handlers[name].forEach((fn) => next.on(name, fn)));
@@ -737,12 +779,13 @@
       box.setAttribute('aria-label', STAGE.title || 'Stage');
       box.dataset.transition = transition;
       const track = TRACK && !opts.stacked;
-      const axis = () => (isMobile() ? 'y' : 'x');
+      const axis = () => (tallStage() ? 'y' : 'x');
       if (track) box.dataset.track = axis();
 
       const media = el('div', 'lj-stage__media');
       const img = el('img', 'lj-stage__still');
-      img.src = (isMobile() && STAGE.stillMobile) ? STAGE.stillMobile : STAGE.still;
+      const still = () => (tallStage() && STAGE.stillMobile) || STAGE.still;
+      img.src = still();
       img.alt = STAGE.alt || ''; img.decoding = 'async';
       if (!opts.stacked) img.style.objectPosition = opts.objPos();
       media.appendChild(img);
@@ -759,16 +802,17 @@
 
       const itemEls = items.map((it) => {
         const im = el('img', 'lj-stage__item');
-        im.alt = ''; im.decoding = 'async'; im.dataset.src = it.image || '';
+        im.alt = ''; im.decoding = it.assemble ? 'sync' : 'async'; im.dataset.src = it.image || '';   // sync: it takes over from a canvas, without a blank frame
         im.setAttribute('aria-hidden', 'true');
         area.appendChild(im); return im;
       });
       // Track mode: each item's moment layer moves with it (parts, sheen, steam). No CSS filters:
       // iOS Safari can paint a transformed, filtered layer as a blank box.
       const fxEls = items.map((it) => {
-        if (!track || !(it.moment || (it.parts && it.parts.length))) return null;
+        if (!track || !(it.moment || it.assemble || (it.parts && it.parts.length))) return null;
         const fx = el('div', 'lj-stage__fx'); fx.setAttribute('aria-hidden', 'true');
-        fx.parts = (it.parts || []).map((u) => { const pi = el('img', 'lj-stage__part'); pi.alt = ''; pi.decoding = 'async'; pi.dataset.src = u; fx.appendChild(pi); return pi; });
+        fx.assembly = it.assemble && MODE !== 'stills' ? it.assemble() : it.parts ? dropParts(it.parts) : null;
+        if (fx.assembly) { fx.appendChild(fx.assembly.el); fx.g = 1; }
         if (it.moment === 'sheen') {
           fx.sheen = el('div', 'lj-stage__sheen');
           const m = 'url("' + it.image + '")';
@@ -803,11 +847,10 @@
       box.appendChild(panel);
       host.appendChild(box);
 
-      let index = -1, preloaded = false, active = false, progress = 0, rawProgress = 0, restShare = 0, pan = 0, cover = null, fadeOp = 1, words = [];
+      let index = -1, preloaded = false, active = false, progress = 0, pan = 0, cover = null, fadeOp = 1, words = [];
       function preload() {
         if (preloaded) return; preloaded = true;
         itemEls.forEach((im) => { if (im.dataset.src) im.src = im.dataset.src; });
-        fxEls.forEach((fx) => fx && fx.parts.forEach((pi) => { pi.src = pi.dataset.src; }));
         if (strip) strip.src = strip.dataset.src;
       }
       // Entrance of an arriving item; a = 1 one item away, 0 at rest. Scrubbed, so reversible.
@@ -836,21 +879,53 @@
       }
       function applyFx(fx, dk) {
         const rest = 1 - smooth(Math.abs(dk) / 0.4);          // 1 at rest, 0 from 0.4 away
-        const n = fx.parts.length;
-        if (n) {
-          const g = clamp((0.45 - dk) / 0.45);                // 0 → 1 while the item settles
-          fx.parts.forEach((pi, j) => {
-            const l = smooth(clamp(g * (1 + 0.55 * (n - 1)) - 0.55 * j));
-            pi.style.transform = 'translateY(' + (-(1 - l) * 38).toFixed(2) + '%) scale(' + (1 + 0.3 * (1 - l)).toFixed(4) + ')';
-            pi.style.opacity = String(clamp(l * 4));
-          });
-        }
         if (fx.sheen) {
           const sw = clamp((0.4 - dk) / 0.8);                // the light crosses once, left to right
           fx.sheen.style.backgroundPosition = (120 - sw * 140).toFixed(1) + '% 0';
           fx.sheen.style.opacity = String(rest);
         }
-        if (fx.steam) fx.steam.style.opacity = String(rest * 0.9);
+        if (fx.steam) fx.steam.style.opacity = String(rest * 0.9 * (fx.assembly ? smooth(fx.g * 5 - 4) : 1));
+      }
+      // Assembly of an item: { el, seconds, ready, alone, load(), free(), layout(w, h), draw(g) }, g from 0 (empty) to 1 (finished).
+      // alone: it draws the whole item, so the photo hides meanwhile. This one drops layers that cover the whole box: seen from
+      // above, what falls starts nearer the camera, so it is bigger and further from the centre.
+      function dropParts(urls) {
+        const holder = el('div'), n = urls.length;
+        const parts = urls.map(() => { const pi = el('img', 'lj-stage__part'); pi.alt = ''; pi.decoding = 'async'; holder.appendChild(pi); return pi; });
+        return { el: holder, seconds: 1.3, get ready() { return parts.every((pi) => pi.naturalWidth); },
+          load() { return Promise.all(parts.map((pi, j) => { pi.src ||= urls[j]; return pi.decode(); })); },
+          free() {}, layout() {},
+          draw(g) {
+            parts.forEach((pi, j) => {
+              const l = clamp(g * (1 + 0.55 * (n - 1)) - 0.55 * j);
+              pi.style.transform = 'scale(' + (1 / (1 - 0.36 * (1 - l * l))).toFixed(4) + ')';
+              pi.style.opacity = String(clamp(l * 4));
+            });
+          } };
+      }
+      // An item assembles by itself when it lands. Coming back up it is already finished, and it only starts again after
+      // leaving the screen the way it came. Its parts are fetched two items before and let go when it is left behind (if one is
+      // missing, the item is simply shown finished), and only the next item holds a canvas while it waits. After a hiccup it goes
+      // on from where it was. Returns whether something is still moving.
+      function play(dt) {
+        let busy = false;
+        fxEls.forEach((fx, k) => {
+          if (!fx || !fx.assembly) return;
+          const dk = k - clamp(progress, -1, items.length - 1), far = dk > 1.7; let g = fx.g;
+          const near = dk > -0.9 && dk < 3;
+          if (near !== !!fx.near) { fx.near = near; if (near) fx.assembly.load().then(() => play(0), () => {}); else fx.assembly.free(); }
+          if (dk >= 1) fx.on = fx.assembly.ready && MODE !== 'stills'; // decided out of sight, so it never empties before their eyes
+          if (!fx.on || dk <= -0.9 || far) g = 1;
+          else if (dk >= 1 || fx.far) g = 0;
+          else if (g < 1 && (g || dk < 0.06)) { g = Math.min(1, g + Math.min(dt, 0.2) / fx.assembly.seconds * (dk < -0.05 ? 4 : 1)); busy = busy || g < 1; }
+          fx.far = far;
+          const state = g <= 0 ? 'empty' : g < 1 ? 'playing' : 'done';
+          if (g === fx.g && fx.dataset.assembly) return;
+          fx.g = g; if (fx.dataset.assembly !== state) fx.dataset.assembly = state;
+          fx.assembly.draw(g); applyFx(fx, dk);
+          if (fx.assembly.alone) itemEls[k].style.visibility = g < 1 ? 'hidden' : '';
+        });
+        return busy;
       }
       // Track mode: the camera pans along the table; items sit on it, `pan` px apart.
       function applyTrack() {
@@ -878,11 +953,7 @@
         });
         const i = Math.max(0, Math.round(p));
         if (i !== index) show(i);
-        // with rests, the words stay through the rest and leave over the whole change, so they do not
-        // vanish in one step; without, they follow the dish
-        const r = restShare
-          ? 1 - smooth(clamp((Math.abs(rawProgress - Math.round(rawProgress)) - restShare / 2) / (0.5 - restShare / 2)))
-          : 1 - smooth(Math.abs(p - i) * 2.6);
+        const r = 1 - smooth(Math.abs(p - i) * 2);     // the words leave over the first half of the change
         if (words.length) {
           // the words arrive one after another with the dish, and leave with it
           panel.style.opacity = String(fadeOp);
@@ -911,7 +982,10 @@
           pan = Math.max(0, room) / (n - 1);
           img.style.opacity = '0';
         } else {
-          pan = x ? W * 0.75 : H;     // no strip: items glide over a fixed table, one in view at rest
+          // no strip: items glide over a fixed table, one in view at rest: the previous one has just left the screen, and the
+          // next one, even turned, has not come in yet
+          const size = Math.min(area.offsetWidth, area.offsetHeight);
+          pan = x ? area.offsetLeft + (area.offsetWidth + size) / 2 : Math.max(H, H - area.offsetTop - area.offsetHeight / 2 + 0.6 * size);
         }
         applyTrack();
       }
@@ -962,7 +1036,8 @@
 
       // Place the free area in px over the image box that object-fit: cover draws.
       function layoutArea() {
-        const a = (isMobile() && STAGE.areaMobile) ? STAGE.areaMobile : (STAGE.area || { x: 30, y: 35, w: 40, h: 35 });
+        if (img.getAttribute('src') !== still()) { img.src = still(); return; }      // turned round: laid out when it loads
+        const a = (tallStage() && STAGE.areaMobile) || STAGE.area || { x: 30, y: 35, w: 40, h: 35 };
         if (opts.stacked) {
           Object.assign(area.style, { left: a.x + '%', top: a.y + '%', width: a.w + '%', height: a.h + '%' });
           return;
@@ -975,12 +1050,14 @@
         const dw = iw * sc, dh = ih * sc;
         const f = opts.posFor();
         const ox = (W - dw) * (f.x / 100), oy = (H - dh) * (f.y / 100);
-        Object.assign(area.style, {
-          left: (ox + dw * a.x / 100) + 'px', top: (oy + dh * a.y / 100) + 'px',
-          width: (dw * a.w / 100) + 'px', height: (dh * a.h / 100) + 'px',
-        });
+        // the part of the area that this screen shows: the item is whole on any of them
+        const m = 0.02 * Math.min(W, H), x0 = Math.max(m, ox + dw * a.x / 100), y0 = Math.max(m, oy + dh * a.y / 100);
+        const x1 = Math.min(W - m, ox + dw * (a.x + a.w) / 100), y1 = Math.min(H - m, oy + dh * (a.y + a.h) / 100);
+        Object.assign(area.style, { left: x0 + 'px', top: y0 + 'px', width: (x1 - x0) + 'px', height: (y1 - y0) + 'px' });
         cover = { ox, oy, dw, dh };
+        fxEls.forEach((fx) => { if (fx && fx.assembly) { fx.assembly.layout(area.clientWidth, area.clientHeight); if (fx.g < 1) fx.assembly.draw(fx.g); } });
         layoutStrip();
+        play(0);                                  // an assembly is only ready once it knows its size
       }
       img.addEventListener('load', layoutArea);
       if (strip) strip.addEventListener('load', layoutStrip);
@@ -989,10 +1066,8 @@
       return {
         preload,
         layout: layoutArea,
-        setProgress(p, raw, rest) {
-          if (p === progress && raw === rawProgress) return;
-          progress = p; rawProgress = raw == null ? p : raw; restShare = rest || 0; applyTrack();
-        },
+        play,
+        setProgress(p) { if (p !== progress) { progress = p; applyTrack(); } },
         setOpacity(op) {
           box.classList.toggle('is-visible', op > 0.999);
           if (!track) { box.style.opacity = op; return; }
@@ -1048,6 +1123,8 @@
 .lj-chain{position:absolute;inset:0;width:100%;height:100%;z-index:25;display:block;opacity:0;transition:opacity .25s;}
 .lj-scenes.has-chain .lj-chain{opacity:1;}
 .lj-scene{position:absolute;inset:0;opacity:0;overflow:hidden;will-change:opacity;}
+/* covered by the canvas once it has faded in: no memory for them */
+.lj-scenes.has-chain .lj-scene{visibility:hidden;transition:visibility 0s .3s;}
 .lj-scene__still,.lj-scene__video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
 .lj-scene__still{will-change:transform;} .lj-scene.has-clip .lj-scene__still{opacity:0;} .lj-scene__video{z-index:1;}
 .lj-scene.is-rest .lj-scene__still{opacity:1;z-index:2;}
@@ -1135,7 +1212,7 @@
   .lj-stack__stage .lj-stage__panel{display:block;}
   .lj-stack__scene,.lj-stack__stage .lj-stage{grid-template-columns:1fr;}
 }
-@media (prefers-reduced-motion:reduce){.lj-hint i::after,.lj-stage__steam span{animation:none;}.lj-btn,.lj-stage__item{transition:none;}}
+@media (prefers-reduced-motion:reduce){.lj-btn,.lj-stage__item{transition:none;}}
 `;
     const style = document.createElement('style');
     style.id = 'lj-css';

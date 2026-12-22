@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>BRAND — one-line promise</title>
+  <meta name="description" content="Replace with the page's concrete claim." />
+  <!--
+    landing-design · photo journey template (routes H + I, references/photo-journey.md)
+    1. WALK and ITEMS: the folders that walk.mjs and items.mjs wrote. As shipped, the drawn ones of `node fixtures/photo-check.mjs`.
+    2. Tokens, texts and what comes after the journey: from the design spec. Leave the numbers of the journey as they are.
+    3. Serve over http: python3 -m http.server 8000 → http://localhost:8000/photo-journey-template.html
+  -->
+  <link rel="preload" as="image" href="fixtures/out/photo/walk/still-1.webp" media="(min-width: 861px)" />
+  <link rel="preload" as="image" href="fixtures/out/photo/walk/still-1-m.webp" media="(max-width: 860px)" />
+  <style>
+    :root {
+      /* canvas: the darkest large colour of the photos; text: near white, it goes over them */
+      --lj-canvas: #1d140d; --lj-surface: #3a2617; --lj-text: #fff8ef; --lj-muted: #e3cfb4; --lj-border: rgb(255 248 239 / .35);
+      --lj-accent: #a9521a; --lj-on-accent: #fff8ef; --lj-radius: 6px;
+      --lj-font-display: Georgia, "Times New Roman", serif; --lj-font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; overflow-x: clip; }      /* clip, never hidden: hidden breaks the sticky journey */
+    body { background: var(--lj-canvas); color: var(--lj-text); font-family: var(--lj-font-body); }
+    .skip { position: absolute; left: 12px; top: -60px; z-index: 100; padding: 12px 16px; background: var(--lj-text); color: var(--lj-canvas); }
+    .skip:focus { top: 12px; }
+    .site-header { position: fixed; inset: 0 0 auto; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px clamp(16px, 5vw, 72px); }
+    .brand { color: inherit; font: 700 1.2rem var(--lj-font-display); text-decoration: none; }
+    .button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: var(--lj-radius); background: var(--lj-accent); color: var(--lj-on-accent); font-weight: 600; text-decoration: none; }
+    .after { padding: clamp(72px, 14vh, 160px) clamp(20px, 5vw, 72px); }
+
+    #journey h1.lj-copy__title { font-size: clamp(3.25rem, 8vw, 7rem); }
+    #journey .lj-copy__eyebrow { color: var(--lj-muted); }
+    /* the name of each item, big, on the table itself: no box, no numbers, no arrows. The scroll moves the items */
+    #journey .lj-stage__controls { display: none; }
+    #journey .lj-stage__panel { left: 5vw; right: 5vw; bottom: 6vh; width: auto; padding: 0; border: 0; background: none; text-shadow: 0 4px 30px rgb(0 0 0 / .6); }
+    #journey .lj-stage__title { margin: 0 0 10px; font: 600 .78rem var(--lj-font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--lj-muted); }
+    #journey .lj-stage__name { max-width: 55%; padding-bottom: .16em; font-size: clamp(3rem, min(8vw, 15vh), 9rem); line-height: .9; }
+    #journey .lj-stage__desc { max-width: min(46ch, 40vw); }
+    @media (orientation: portrait) { #journey .lj-stage__name { max-width: none; font-size: 3rem; } #journey .lj-stage__desc { max-width: 46ch; } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#after-journey">Skip the walk</a>
+  <header class="site-header"><a class="brand" href="#top">BRAND</a><a class="button" href="#book">Book a table</a></header>
+  <main id="top">
+    <section id="journey" aria-label="A walk through BRAND"></section>
+    <!-- The journey is one chapter: the rest of the page goes on in normal flow (sections.md, "Journey pages"). -->
+    <section id="after-journey" class="after"><h2>What guests say</h2><p>Real quotes, with their source.</p></section>
+    <section id="book" class="after"><h2>Book a table</h2><p><a class="button" href="tel:+000000000">Call us</a></p></section>
+  </main>
+
+  <script src="journey-engine.js"></script>
+  <script type="module">
+    import { buildWalk } from './photo-walk.js';
+    import { buildAssembly } from './photo-assembly.js';
+    import { scene } from './fixtures/out/photo/walk/scene.js';
+    import { items } from './fixtures/out/photo/items/items.js';
+    const WALK = 'fixtures/out/photo/walk', ITEMS = 'fixtures/out/photo/items';
+
+    // what each item is called, in the order they arrive. moment: 'steam' for what is served hot
+    const ORDER = [
+      { id: 'cookies', name: 'Butter cookies', description: 'Baked this morning.', alt: 'Five cookies and two mint leaves on a plate' },
+      { id: 'stew', name: 'Squash stew', description: 'With dumplings.', alt: 'A bowl of stew with three dumplings', moment: 'steam' },
+      { id: 'toast', name: 'Honey toast', description: 'Berry sauce under, honey on top.', alt: 'Two slices of toast on berry sauce with honey' },
+    ];
+    const book = { primary: { label: 'Book a table', href: '#book' } };
+    const still = (name) => ({ still: `${WALK}/${name}.webp`, stillMobile: `${WALK}/${name}-m.webp` });
+    const short = innerWidth < 768 ? 0.6 : 1;        // a thumb scrolls further than a wheel
+
+    mountJourney(document.getElementById('journey'), {
+      walk: (host, opts) => buildWalk(host, { scene, base: WALK, ...opts }),
+      chrome: { route: false, counter: false },
+      // frames: which part of the walk, 0 to 10, each scene goes through. Without a street photo the first one is the room
+      sections: [
+        { id: 'street', frames: [0, 2], scroll: 1, ...still('still-1'), alt: 'The front of the house, with the door open', heading: 1, eyebrow: 'What it is · where it is', title: 'BRAND', body: 'The promise, in one line.', cta: book },
+        { id: 'door', frames: [2, 6], scroll: 1.6, ...still('still-2'), alt: 'The dining room seen from the door', title: 'Come in', body: 'One true thing about the way in.' },
+        { id: 'room', frames: [6, 8], scroll: 1.1, ...still('still-2'), alt: 'The dining room', title: 'Take a seat', body: 'One true thing about the room.' },
+        { id: 'table', frames: [8, 10], scroll: 0.7, ...still('stage'), alt: 'The table from above', title: 'From the kitchen' },
+      ].map((s) => ({ ...s, scroll: s.scroll * short })),
+      stage: {
+        ...still('stage'), alt: 'The table from above', title: 'From the kitchen', transition: 'drop', wordReveal: true, cta: book,
+        area: { x: 47, y: 15, w: 40, h: 70 }, areaMobile: { x: 14, y: 7, w: 72, h: 42 },      // where the item lies, in % of the picture
+        track: { per: 0.9, hold: 0.6, rest: 0.55, snap: true },
+        items: ORDER.map((it) => ({ ...it, image: `${ITEMS}/${it.id}.webp`, assemble: () => buildAssembly(items[it.id], ITEMS) })),
+      },
+    });
+  </script>
+</body>
+</html>
