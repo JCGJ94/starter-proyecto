@@ -13,6 +13,8 @@ A reference video is never required. Good still images are enough: current image
 | E. Reference video input | a reference clip | extracting a direction and motion intent | rights of the clip; inspiration only |
 | F. Chained flight | an image-to-video model with start **and** end frame control | one continuous camera journey through several scenes, no cuts | several generations; budget and seam QA required |
 | G. Video to interaction | route C, D, or F plus a planned final frame | a scroll journey that ends on a stage where the visitor interacts (products, dishes, configurator) | registration between video and DOM layers |
+| H. Photo walk | one straight photo of the room and one of the table from above; optionally the street; an image model that edits photos, or shots with things taken away | from the street to the table of one real place, with real perspective and no video | a few measures per photo; WebGL2, with stills where it is missing |
+| I. Item assembly | one photo of each item from straight above, and the same one emptied step by step | dishes or products that put themselves together when the scroll lands on them | one or two edited pictures per item |
 
 Every route ends with: poster image, reduced-motion behavior, failure fallback, and an asset manifest entry.
 
@@ -147,6 +149,10 @@ The scroll journey (route C, D, or F) arrives at a composition that becomes a st
 7. **Fallbacks:** under reduced motion or without video, the page opens directly on the stage still with the interactive items; nothing depends on the journey to be usable.
 8. **QA:** check the handoff at several viewport sizes (no jump, no scale pop), keyboard control of the items, item alignment with the stage, and contrast of item text over the stage.
 
+## Routes H and I: photo walk and item assembly
+
+`references/photo-journey.md` has the whole recipe. The walk replaces the clips of route F and ends on the stage of route G; the items are that stage's.
+
 ## Route E: reference video input
 
 - Extract key frames at scene changes and transcribe speech if you can; cite timestamps.
@@ -157,7 +163,7 @@ The scroll journey (route C, D, or F) arrives at a composition that becomes a st
 
 ```text
 Asset:
-Route: A | B | C | D | E
+Route: A | B | C | D | E | F | G | H | I
 Origin: supplied by client | generated (model, date) | licensed (provider, URL) | own photo
 Prompt or source image:
 License / commercial-use basis and attribution:

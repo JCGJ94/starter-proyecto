@@ -32,7 +32,7 @@ Ask only what you cannot default. The subject is the user's to state, in their o
 
 ## 1b. No generator
 
-With keyframes and no video budget, chain the keyframes and show them with the engine's `chain` mode (`scripts/depth-dolly/README.md`): sharp stills, zoomed and dissolved, at no cost. Pick it at intake when the user declines the estimate, or to show a cheap version before paying for generation. It has no motion between stills. When the demo must close a client, a video generator from the same chained keyframes gives that.
+One real place with a straight photo of its room: `photo-journey.md` gives real camera movement at no cost. Otherwise, with keyframes and no video budget, chain the keyframes and show them with the engine's `chain` mode (`scripts/depth-dolly/README.md`): sharp stills, zoomed and dissolved, at no cost. Pick it at intake when the user declines the estimate, or to show a cheap version before paying for generation. It has no motion between stills. When the demo must close a client, a video generator from the same chained keyframes gives that.
 
 ## 2. Camera architecture
 

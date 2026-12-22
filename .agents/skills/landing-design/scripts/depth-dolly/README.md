@@ -6,6 +6,7 @@ Everything here runs locally at no cost and feeds the same engine as generated c
 
 | Situation | Route |
 |---|---|
+| One real place, from the street or the door to a table, with a straight photo of the room | The photo journey (`references/photo-journey.md`): real perspective, nothing smears. |
 | A journey through several places, no video budget | **Chain + the engine's `chain` mode** (below). Recommended: sharp up to 3840 px, nothing warps, identical going up and down. |
 | A demo meant to close a client, or the client wants real camera motion between places | A paid video generator: route F in `references/journey.md`, starting from the same chained keyframes (steps 1–2). The chain mode moves from one still to the next with a zoom and a dissolve; only a video model gives continuous motion. |
 | One still that should feel alive (a hero) | The depth render (below) on that one still, with small parallax. It stretches every edge it moves: posts, awnings and plants smear into what is behind them. Check those edges, or ship the still. |

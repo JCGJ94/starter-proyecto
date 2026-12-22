@@ -1,6 +1,6 @@
 ---
 name: landing-design
-description: "Design and build distinctive, conversion-focused landing pages in one shot from a brief, reference images, or reference video. Use for landing pages, hero sections, marketing sites, product launches, portfolios, scroll-driven or cinematic pages, image-to-video hero media, shader or 3D backgrounds, CTA design, and redesigns that must not look AI-generic. Provides a library of visual directions, section recipes, motion and shader recipes, a media pipeline that turns still images into hero motion, source and licensing rules, and a learnings log that improves results over time."
+description: "Design and build distinctive, conversion-focused landing pages in one shot from a brief, reference images, or reference video. Use for landing pages, hero sections, marketing sites, product launches, portfolios, scroll-driven or cinematic pages, a scroll walk through photos of a real place (street, door, table) where dishes or products assemble themselves, image-to-video hero media, shader or 3D backgrounds, CTA design, and redesigns that must not look AI-generic. Provides a library of visual directions, section recipes, motion and shader recipes, a media pipeline that turns still images into hero motion, source and licensing rules, and a learnings log that improves results over time."
 license: MIT
 metadata:
   version: "2.0"
@@ -26,6 +26,7 @@ Read only what the current step needs.
 | `references/sources.md` | Before taking code, prompts, fonts, or assets from an outside library. |
 | `references/learnings.md` | Always at step 1, and append at step 9. |
 | `references/journey.md` | The page is a continuous camera journey (routes F and G): intake, camera, prompts, pacing, seam QA. |
+| `references/photo-journey.md` | There are photos of a real place and of its items, and the page should walk in and see each item assemble itself (routes H and I). No video. It is the whole recipe: tools, measures, page and checks. |
 | `assets/journey-engine.js`, `assets/journey-template.html` | Routes F and G. Copy them into the project; do not rewrite the engine. `assets/fixtures/` checks it without generation cost. |
 | `scripts/depth-dolly/` | A journey from still keyframes with no video generator: keyframes chained by crop-and-restore and shown with the engine's `chain` mode (recommended), dishes on the table with per-dish moments, and a depth render for a single still. Its README starts with which route to pick. |
 | `scripts/journey-qa.mjs` | Checking a built journey page in a browser: jumps, dead scroll, reverse, pacing, LCP, bytes, reduced motion. `compare` puts two builds side by side. |
@@ -64,9 +65,9 @@ Hand-offs are the design spec (step 4 output) and the defect list (step 8 output
 |---|---|
 | No primary action is defined | Stop and ask; a landing page without one goal cannot be judged. |
 | Only still images are available but motion is wanted | Use the image-to-video or image-motion routes in `media-pipeline.md`. Video is never a prerequisite. |
-| No video generator is available | For a journey through several places, chain the keyframes and show them with the engine's `chain` mode (`scripts/depth-dolly/README.md`). For a single still, use code-driven motion (layered parallax, depth-map displacement, masked reveals) or ship a static hero. When the demo must close a client, propose a paid video generator (route F) from the same chained keyframes. |
+| No video generator is available | With one straight photo of the room, build the photo journey (`references/photo-journey.md`): real camera movement at no cost. For a journey through several places, chain the keyframes and show them with the engine's `chain` mode (`scripts/depth-dolly/README.md`). For a single still, use code-driven motion (layered parallax, depth-map displacement, masked reveals) or ship a static hero. When the demo must close a client, propose a paid video generator (route F) from the same chained keyframes. |
 | An asset comes from social media, a gallery, or a paid library | Inspiration only until rights are verified for this use; see `sources.md`. |
-| The page should feel like one continuous journey through places | Use direction 10 (Continuous Camera), the "Journey pages" recipes in `sections.md`, the chained flight (route F) and, if the visitor must act at the end, the video-to-interaction stage (route G) built with `references/journey.md`, `scripts/journey-chain.sh`, and `assets/journey-engine.js`. |
+| The page should feel like one continuous journey through places | One real place that was photographed: `references/photo-journey.md` (routes H and I). Several places, or a camera that turns and flies: use direction 10 (Continuous Camera), the "Journey pages" recipes in `sections.md`, the chained flight (route F) and, if the visitor must act at the end, the video-to-interaction stage (route G) built with `references/journey.md`, `scripts/journey-chain.sh`, and `assets/journey-engine.js`. |
 | Interactive 3D is requested | Choose explicitly: pre-rendered video, WebGL/canvas, or static. Generated video with "depth" is not interactive 3D. |
 | Two sections look alike | Redesign or delete one before building further. |
 | Text is hard to read over media | Fix placement, type, contrast, or a documented subtle gradient; do not add boxes or chrome. |

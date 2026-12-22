@@ -163,3 +163,9 @@ Keep this file short: promoted entries can be collapsed to one line each once th
   - Earlier fixes along the way: `upscale.py` clips before casting to uint8; `chain-backprop.py` warps with `BORDER_REPLICATE`, so it leaves no hard rectangle.
   - The owner chose this version for the demo on 2026-12-21. The details of each round are in casa-de-ander's git history (`bench/journey-engine`).
   Status: fixed in assets/journey-engine.js (chain, track.rest, track.snap, moment, parts, wordReveal) and scripts/depth-dolly/ (chain-*.py, upscale, plate-shadow); promoted to scripts/depth-dolly/README.md
+
+- 2026-12-22 · restaurant journey · photo layers on a hidden relief, and dishes that assemble themselves (routes H and I)
+  Success: the owner called it the best of every round, on a laptop and on a phone. The round before it, with modelled furniture, was rejected at once: it looked like a 3D box.
+  Rule: every visible pixel comes from a photo and geometry only says how far away it is. What a photo hides comes from the same photo with things removed, and the difference between two steps gives the cut-outs. The scroll brings an item; time assembles it.
+  Evidence: owner review on both devices; first and last view equal to their photos (under 4 of 255); `photo-check.mjs`.
+  Status: promoted to photo-journey.md
