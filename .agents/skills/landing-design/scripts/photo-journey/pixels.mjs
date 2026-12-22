@@ -17,6 +17,8 @@ export function soften(m, W, H, r, times = 2) {
   }
   return a;
 }
+/** The same for three channels together. */
+const soften3 = (v, W, H, r) => { const out = new Float32Array(v.length); for (let c = 0; c < 3; c++) { const one = soften(Float32Array.from({ length: W * H }, (_, i) => v[i * 3 + c]), W, H, r); for (let i = 0; i < W * H; i++) out[i * 3 + c] = one[i]; } return out; };
 /** A mask made wider (r > 0) or narrower (r < 0). */
 export function grow(m, W, H, r) {
   const v = r > 0 ? 1 : 0; let a = Uint8Array.from(m); r = Math.abs(r);
@@ -64,7 +66,7 @@ export function spread(v, w, W, H, n, start = 3) {
 /** 1 inside the shapes: a shape is a box [x0, y0, x1, y1], an outline [[x, y], …] or, with two points, a line 6 wide. */
 export async function drawn(shapes, W, H, k = 1) {
   const svg = shapes.map((s) => (typeof s[0] === 'number' ? [[s[0], s[1]], [s[2], s[1]], [s[2], s[3]], [s[0], s[3]]] : s)).map((p) => `<path d="M${p.map(([x, y]) => `${(x * k).toFixed(1)} ${(y * k).toFixed(1)}`).join('L')}${p.length > 2 ? 'Z" fill="#fff"' : `" stroke="#fff" stroke-width="${6 * k}"`}/>`).join('');
-  return Uint8Array.from(await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${svg}</svg>`)).extractChannel(3).raw().toBuffer(), (v) => (v > 127 ? 1 : 0));
+  const m = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${svg}</svg>`)).extractChannel(3).raw().toBuffer(); for (let i = 0; i < m.length; i++) m[i] = m[i] > 127 ? 1 : 0; return new Uint8Array(m);
 }
 
 /**
@@ -97,35 +99,49 @@ export function align(a, b, skip = null) {
  * colour of the wall behind. Without it that side is taken for a change of light, as the shadow round a piece of food. Returns
  *   mask, alpha   the things
  *   color         their own colour, without what showed through their edges
+ *   missed        boxes of what went away outside `where`, the biggest first
  *   below         b made good: a's own pixels wherever nothing was taken away. color over below is a again
  */
 export function peel(a, b, { where = null, fine = null, whole = null, over = 26, k = 1, small = 90, crumb = 0, solid = false } = {}) {
-  const { W, H } = a, n = W * H, r = Math.max(1, Math.round(k)), known = new Float32Array(n), gap = new Float32Array(n * 3), diff = new Float32Array(n); let shift = null, D, m, hue = null;
-  if (solid) { hue = new Float32Array(n); for (let i = 0; i < n; i++) { let ab = 0, bb = 1, v = 0; for (let c = 0; c < 3; c++) { ab += a.d[i * 4 + c] * b.d[i * 4 + c]; bb += b.d[i * 4 + c] ** 2; }      // what is left once b is darkened as much as it takes: 0 in a shadow
+  const { W, H } = a, n = W * H, r = Math.max(1, Math.round(k)), known = new Float32Array(n), gap = new Float32Array(n * 3), diff = new Float32Array(n); let shift = null, light = null, D, m, hue = new Float32Array(n);
+  { for (let i = 0; i < n; i++) { let ab = 0, bb = 1, v = 0; for (let c = 0; c < 3; c++) { ab += a.d[i * 4 + c] * b.d[i * 4 + c]; bb += b.d[i * 4 + c] ** 2; }      // what is left once b is darkened as much as it takes: 0 in a shadow
     for (let c = 0; c < 3; c++) v = Math.max(v, Math.abs(a.d[i * 4 + c] - Math.min(1, ab / bb) * b.d[i * 4 + c])); hue[i] = v; } hue = soften(hue, W, H, r, 1); }
+  // food: another colour than what is behind it, or rough where that is smooth (a crust on a soup). What is only darker is its shadow
+  const rough = ({ d }) => { const g = Float32Array.from({ length: n }, (_, i) => 0.3 * d[i * 4] + 0.6 * d[i * 4 + 1] + 0.1 * d[i * 4 + 2]), s = soften(g, W, H, 2 * r, 1); return soften(g.map((v, i) => Math.abs(v - s[i])), W, H, 2 * r, 1); }, A = rough(a), B = rough(b);
+  const food = () => { const crust = grow(grow(Uint8Array.from(D, (v, i) => (v > over && A[i] > B[i] + 4 ? 1 : 0)), W, H, -3 * r), W, H, 3 * r); return Uint8Array.from(hue, (v, i) => ((v > over && D[i] > over) || crust[i] ? 1 : 0)); };
   for (const limit of [2 * over, over]) {     // the light of b may not be quite the same: it is measured where nothing changes
     for (let i = 0; i < n; i++) { let v = 0; for (let c = 0; c < 3; c++) v = Math.max(v, Math.abs(a.d[i * 4 + c] - b.d[i * 4 + c] - (shift ? shift[i * 3 + c] : 0))); diff[i] = v; }
     D = soften(diff, W, H, r, 1); m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = whole?.[i] || (D[i] > limit && (!where || where[i])) ? 1 : 0;
     if (solid) { const all = Uint8Array.from(D, (v, i) => (m[i] || (v > over && hue[i] > over && (!where || where[i])) ? 1 : 0)); for (const q of islands(all, W)) if (q.some((i) => m[i])) for (const i of q) m[i] = 1; }
-    const near = grow(m, W, H, 4 * r);
+    else if (limit === over) { light = shift; const plain = food(); for (let i = 0; i < n; i++) m[i] = whole?.[i] || plain[i]; }
+    const near = grow(m, W, H, solid || limit === over ? 4 * r : 48 * r);
     for (let i = 0; i < n; i++) { known[i] = near[i] || a.d[i * 4 + 3] < 250 ? 0 : 1; for (let c = 0; c < 3; c++) gap[i * 3 + c] = known[i] ? clamp(a.d[i * 4 + c] - b.d[i * 4 + c], -60, 60) : 0; }
     shift = spread(gap, known, W, H, 3);
   }
+  const missed = !solid || !where ? [] : islands(Uint8Array.from(D, (v, i) => (v > 2 * over && !where[i] ? 1 : 0)), W).filter((q) => q.length > small * k * k).sort((p, q) => q.length - p.length).map((q) => q.reduce(([x0, y0, x1, y1], i) => [Math.min(x0, i % W), Math.min(y0, i / W | 0), Math.max(x1, i % W + 1), Math.max(y1, (i / W | 0) + 1)], [W, H, 0, 0]));
   // what b drew again a little differently (a joint, a beam) is a thread, not a thing; a shine that both have is no hole
-  const thick = Math.round(2.5 * k), open = grow(grow(m, W, H, -thick), W, H, 2 * thick), area = small * k * k; for (let i = 0; i < n; i++) if (!open[i] && !fine?.[i] && !whole?.[i]) m[i] = 0;
+  const thick = Math.round(2.5 * k), open = grow(grow(m, W, H, -thick), W, H, 2 * thick), area = small * k * k;
+  if (solid) { const slim = Uint8Array.from(D, (v, i) => ((m[i] && open[i]) || (v > 0.6 * over && A[i] > B[i] + 3 && (!where || where[i])) ? 1 : 0)); for (const q of islands(slim, W)) if (q.some((i) => m[i] && open[i])) for (const i of q) open[i] = m[i] = 1; }      // the thin leg of a chair is the chair's
+  for (let i = 0; i < n; i++) if (!open[i] && !fine?.[i] && !whole?.[i]) m[i] = 0;
   m = grow(grow(m, W, H, thick), W, H, -thick); if (where) for (let i = 0; i < n; i++) if (!where[i]) m[i] = 0;
   const lands = islands(m, W), least = Math.max(area, crumb * lands.reduce((v, q) => Math.max(v, q.length), 0)); for (const q of lands) if (q.length < least && !fine?.[q[0]]) for (const i of q) m[i] = 0;
   for (const q of islands(m.map((v) => 1 - v), W)) if (q.length < 3 * area) for (const i of q) m[i] = 1;
+  if (!solid) for (let i = 0; i < n; i++) { let v = 0; for (let c = 0; c < 3; c++) v = Math.max(v, Math.abs(a.d[i * 4 + c] - b.d[i * 4 + c] - shift[i * 3 + c])); diff[i] = v; }
   const inner = grow(m, W, H, -2 * r), outer = grow(m, W, H, 2 * r), alpha = new Float32Array(n), below = Buffer.from(a.d), color = Buffer.from(a.d), R = 3 * r;
   const top = new Float32Array(n), row = new Float32Array(n);      // the strongest difference near each pixel: that of the thing itself
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0; for (let j = Math.max(0, x - R); j <= Math.min(W - 1, x + R); j++) v = Math.max(v, diff[y * W + j]); row[y * W + x] = v; }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!outer[i] || inner[i]) continue; let v = 0; for (let j = Math.max(0, y - R); j <= Math.min(H - 1, y + R); j++) v = Math.max(v, row[j * W + x]); top[i] = v; }
+  // in a room, what the cut leaves behind inside an outline must not stay painted on the floor: there the empty picture is seen
+  // on a plate, a shadow goes away with what cast it
+  let bare = solid && where ? soften(grow(where, W, H, -4 * r), W, H, 2 * r) : null; if (solid) light = bare ? soften3(shift, W, H, 12 * r) : shift;
+  else { const close = soften(grow(m, W, H, 48 * r), W, H, 16 * r), off = soften(Float32Array.from({ length: n }, (_, i) => Math.max(...[0, 1, 2].map((c) => Math.abs(b.d[i * 4 + c] + light[i * 3 + c] - a.d[i * 4 + c])))), W, H, 3 * r); bare = off.map((v, i) => close[i] * step(2, 8, v)); }
   for (let i = 0; i < n; i++) {
-    alpha[i] = inner[i] ? 1 : outer[i] && (!where || where[i]) ? step(0.1, 0.85, diff[i] / (top[i] + 1)) : 0; if (!alpha[i]) continue;
-    const under = Math.min(1, 4 * alpha[i]); for (let c = 0; c < 3; c++) below[i * 4 + c] = clamp(Math.round(a.d[i * 4 + c] * (1 - under) + (b.d[i * 4 + c] + shift[i * 3 + c]) * under), 0, 255);
-    for (let c = 0; c < 3; c++) color[i * 4 + c] = clamp(Math.round((a.d[i * 4 + c] - (1 - alpha[i]) * below[i * 4 + c]) / alpha[i]), 0, 255);
+    alpha[i] = inner[i] ? 1 : outer[i] && (!where || where[i]) ? step(0.1, 0.85, diff[i] / (top[i] + 1)) : 0;
+    const under = Math.max(Math.min(1, 4 * alpha[i]), bare?.[i] ?? 0); if (!under) continue;
+    for (let c = 0; c < 3; c++) below[i * 4 + c] = clamp(Math.round(a.d[i * 4 + c] * (1 - under) + (b.d[i * 4 + c] + light[i * 3 + c]) * under), 0, 255);
+    if (alpha[i]) for (let c = 0; c < 3; c++) color[i * 4 + c] = clamp(Math.round((a.d[i * 4 + c] - (1 - alpha[i]) * below[i * 4 + c]) / alpha[i]), 0, 255);
   }
-  return { mask: m, alpha, color: { W, H, d: color }, below: { W, H, d: below } };
+  return { mask: m, missed, alpha, color: { W, H, d: color }, below: { W, H, d: below } };
 }
 
 /** Cut-outs { color, alpha, box: [x0, y0, x1, y1] } packed in one picture; each one gets its place in it: u, v. */

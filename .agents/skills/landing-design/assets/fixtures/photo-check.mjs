@@ -40,7 +40,7 @@ const room = (see) => face(see, [[-1400, FLOOR, 1], [1400, FLOOR, 1], [1400, FLO
 const bench = (see) => face(see, [[900, 300, 2.2], [900, 300, 3.4], [900, FLOOR, 3.4], [900, FLOOR, 2.2]], '#4a3a5e') + face(see, [[900, 300, 2.2], [1300, 300, 2.2], [1300, 300, 3.4], [900, 300, 3.4]], '#8a78a8') + face(see, [[900, 300, 2.2], [1300, 300, 2.2], [1300, FLOOR, 2.2], [900, FLOOR, 2.2]], '#6a588a');
 const lamp = (see) => { const [x, y] = see([-350, -450, 2.6]), [, top] = see([-350, -1000, 2.6]), r = see([-230, 0, 2.6])[0] - x; return `<path d="M${x} ${top}V${y - r}" stroke="#1c1c1c" stroke-width="3"/><circle cx="${x}" cy="${y}" r="${r}" fill="#ffb84a"/><circle cx="${x}" cy="${y}" r="${r * 0.55}" fill="#fff0c0"/>`; };
 const plank = (i) => ['#c98d4f', '#b97c3f', '#d29a5c', '#c08447', '#cb9254'][i % 5];
-const legs = (see, z) => [-1, 1].map((s) => face(see, [[s * T.x, T.y, z], [s * (T.x - 60), T.y, z], [s * (T.x - 60), FLOOR, z], [s * T.x, FLOOR, z]], '#a56c35')).join('');
+const leg = (s, z, lean = z === T.far ? 50 : 0) => [[s * (T.x - lean), T.y, z], [s * (T.x - 60 - lean), T.y, z], [s * (T.x - 60), FLOOR, z], [s * T.x, FLOOR, z]], legs = (see, z) => [-1, 1].map((s) => face(see, leg(s, z), '#a56c35')).join('');      // the ones at the back slant
 const table = (see) => legs(see, T.far) + legs(see, T.near) + face(see, [[-T.x, T.y, T.near], [T.x, T.y, T.near], [T.x, T.y + 50, T.near], [-T.x, T.y + 50, T.near]], '#8f5a2a')
   + rows(boards, (i) => { const a = T.far - i / boards * 0.5, b = T.far - (i + 1) / boards * 0.5; return face(see, [[-T.x, T.y, a], [T.x, T.y, a], [T.x, T.y, b], [-T.x, T.y, b]], plank(i), 'stroke="#6d431d" stroke-width="1"'); });
 
@@ -55,16 +55,18 @@ const planter = shape([[880, 740], [1180, 740], [1180, 850], [880, 850]], '#a265
 // the items, 1024 x 1024
 const ring = (c, r, fill) => `<circle cx="512" cy="512" r="${r}" fill="${c}"/><circle cx="512" cy="512" r="${r - 34}" fill="${fill}"/>`, disc = (x, y, r, a, b) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${a}"/>` + rows(6, (i) => `<circle cx="${x + r * 0.55 * Math.cos(i * 1.05)}" cy="${y + r * 0.55 * Math.sin(i * 1.05)}" r="${r * 0.13}" fill="${b}"/>`);
 const leaf = (x, y, a) => `<ellipse cx="${x}" cy="${y}" rx="66" ry="30" fill="#3f9a4c" transform="rotate(${a} ${x} ${y})"/>`;
-const plate = ring('#dfe6ee', 440, '#f7f4ee'), cookies = disc(360, 340, 96, '#c98436', '#4a2a14') + disc(548, 330, 96, '#b9742c', '#4a2a14') + disc(700, 520, 96, '#c98436', '#4a2a14') + disc(340, 640, 96, '#b9742c', '#4a2a14') + disc(560, 720, 96, '#c98436', '#4a2a14') + leaf(505, 520, 20) + leaf(200, 480, 70);
+// a soft shadow under each thing, as in any photo: it must stay out of the pieces and out of the empty plate
+const shade = (things) => `<filter id="soft"><feGaussianBlur stdDeviation="9"/></filter><g filter="url(#soft)" opacity=".5" transform="translate(12 18)">${things.replace(/fill="[^"]*"/g, 'fill="#000"')}</g>${things}`;
+const plate = ring('#dfe6ee', 440, '#f7f4ee'), navy = ring('#1f2c47', 440, '#2b3c5e'), cookies = disc(360, 340, 96, '#c98436', '#4a2a14') + disc(548, 330, 96, '#b9742c', '#4a2a14') + disc(700, 520, 96, '#c98436', '#4a2a14') + disc(340, 640, 96, '#b9742c', '#4a2a14') + disc(560, 720, 96, '#c98436', '#4a2a14') + leaf(505, 520, 20) + leaf(200, 480, 70);
 const bowl = ring('#3b4a63', 450, '#51627f'), broth = '<circle cx="512" cy="512" r="330" fill="#e08a2e"/>' + rows(9, (i) => `<circle cx="${512 + 230 * Math.cos(i * 0.7)}" cy="${512 + 230 * Math.sin(i * 0.7)}" r="16" fill="#f3b25a"/>`), dumplings = disc(420, 420, 84, '#f3e3c3', '#cdb488') + disc(640, 470, 84, '#f3e3c3', '#cdb488') + disc(500, 660, 84, '#f3e3c3', '#cdb488') + leaf(690, 660, -30);
 const smear = '<path d="M250 420C330 260 620 250 760 360S800 700 600 760S200 640 250 420Z" fill="#a3254a"/>', slice = (x, y, a) => `<g transform="rotate(${a} ${x} ${y})"><rect x="${x - 120}" y="${y - 105}" width="240" height="210" rx="34" fill="#8a5a2b"/><rect x="${x - 98}" y="${y - 84}" width="196" height="168" rx="24" fill="#e2b877"/></g>`, toast = slice(390, 480, -12) + slice(660, 560, 14);
 const pour = [[300, 450], [420, 520], [540, 470], [660, 590], [760, 540]], honey = `<path d="M${pour.map((p) => p.join(' ')).join('L')}" fill="none" stroke="#f2a900" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>`;
 await Promise.all([
   photo('street.jpg', W, H, street + planter), photo('street-empty.png', W, H, street, [2, 1]), photo('inside.jpg', W, H, room(inside) + bench(inside) + lamp(inside) + table(inside)), photo('inside-empty.png', W, H, room(inside), [-2, 3]),
   photo('table.jpg', 1200, 1000, rows(boards, (i) => `<rect y="${i * 200}" width="1200" height="200" fill="${plank(i)}" stroke="#6d431d" stroke-width="2"/>`)),
-  photo('cookies.jpg', 1024, 1024, plate + cookies), photo('cookies-empty.png', 1024, 1024, plate, [3, -2]),
-  photo('stew.jpg', 1024, 1024, bowl + broth + dumplings), photo('stew-1.png', 1024, 1024, bowl + broth, [2, 2]), photo('stew-empty.png', 1024, 1024, bowl, [-3, 1]),
-  photo('toast.jpg', 1024, 1024, plate + smear + toast + honey), photo('toast-1.png', 1024, 1024, plate + smear + toast), photo('toast-2.png', 1024, 1024, plate + smear, [1, 2]), photo('toast-empty.png', 1024, 1024, plate),
+  photo('cookies.jpg', 1024, 1024, navy + shade(cookies)), photo('cookies-empty.png', 1024, 1024, navy, [3, -2]), photo('cookies-bare.png', 1024, 1024, navy),
+  photo('stew.jpg', 1024, 1024, bowl + broth + shade(dumplings)), photo('stew-1.png', 1024, 1024, bowl + broth, [2, 2]), photo('stew-empty.png', 1024, 1024, bowl, [-3, 1]),
+  photo('toast.jpg', 1024, 1024, plate + smear + shade(toast) + honey), photo('toast-1.png', 1024, 1024, plate + smear + shade(toast)), photo('toast-2.png', 1024, 1024, plate + smear, [1, 2]), photo('toast-empty.png', 1024, 1024, plate),
 ]);
 
 const box = (points, m = 12) => { const x = points.map((p) => p[0]), y = points.map((p) => p[1]); return [Math.min(...x) - m, Math.max(0, Math.min(...y) - m), Math.max(...x) + m, Math.max(...y) + m].map(Math.round); }, corner = (x, y, z) => inside([x, y, z]).map((v) => +v.toFixed(1)), bulb = inside([-350, -450, 2.6]);
@@ -72,10 +74,11 @@ fs.writeFileSync(path.join(out, 'walk.json'), JSON.stringify({ to: 'walk',
   inside: { steps: ['inside.jpg', 'inside-empty.png'], vp: [768, 480], back: [corner(-1400, FLOOR, 4), corner(-1400, -1000, 4), corner(1400, -1000, 4), corner(1400, FLOOR, 4)],
     things: [{ name: 'bench', at: [box([inside([900, 300, 3.4]), inside([1300, FLOOR, 2.2])])], touch: [corner(900, FLOOR, 3.4), corner(900, FLOOR, 2.2), corner(1300, FLOOR, 2.2)] },
       { name: 'lamp', at: [box([[bulb[0] - 50, bulb[1] - 50], [bulb[0] + 50, bulb[1] + 50]], 6)], thread: [[inside([-350, -1000, 2.6]), [bulb[0], bulb[1] - 40]]], z: 2.6 }],
-    table: { top: [corner(-T.x, T.y, T.far), corner(T.x, T.y, T.far), corner(T.x, T.y, T.near), corner(-T.x, T.y, T.near)], foot: corner(0, FLOOR, T.near)[1], at: [[[522, 616], [1009, 622], [1105, 680], [1105, 922], [425, 922], [425, 676]]], picture: 'table.jpg' } },
-  street: { steps: ['street.jpg', 'street-empty.png'], vp: [720, 560], door, things: [{ name: 'planter', at: [[850, 660, 1210, 870]], touch: [1030, 850] }] } }, null, 2));
+    table: { top: [corner(-T.x, T.y, T.far), corner(T.x, T.y, T.far), corner(T.x, T.y, T.near), corner(-T.x, T.y, T.near)], foot: corner(0, FLOOR, T.near)[1], picture: 'table.jpg',
+      legs: [-1, 1].flatMap((s) => [box([[s * T.x, T.y + 50, T.near], [s * (T.x - 60), FLOOR, T.near]].map(inside), 0), leg(s, T.far).map(inside)]) } },
+  street: { steps: ['street.jpg', 'street-empty.png'], vp: [720, 560], door, things: [{ name: 'table', at: [[850, 660, 1210, 870]], touch: [1030, 850] }] } }, null, 2));      // a table on a terrace is not the table of the walk
 fs.writeFileSync(path.join(out, 'items.json'), JSON.stringify({ to: 'items', items: [
-  { id: 'cookies', steps: ['cookies.jpg', 'cookies-empty.png'], plate: [508, 516, 436, 444] },
+  { id: 'cookies', steps: ['cookies.jpg', 'cookies-empty.png'], plate: [508, 516, 436, 444], split: { 0: [[285, 265, 435, 415], [473, 255, 623, 405]] } },
   { id: 'stew', steps: ['stew.jpg', 'stew-1.png', 'stew-empty.png'], plate: [512, 512, 450, 450], sauce: 'ladle' },
   { id: 'toast', steps: ['toast.jpg', 'toast-1.png', 'toast-2.png', 'toast-empty.png'], plate: [512, 512, 440, 440], sauce: 'spoon', lines: [[44, pour]] }] }, null, 2));
 
@@ -86,13 +89,18 @@ const [, deep, eyes, focal, tw, td, tz] = (w.text.match(/room: ([\d.]+) deep, ey
 check('walk.mjs finds the camera and the room', w.code === 0 && near(deep, 4, 0.03) && near(eyes, FLOOR, 3) && near(focal, F, 25), w.code ? w.text.slice(-300) : `${deep} deep, eyes at ${eyes}, focal length ${focal}`);
 check('walk.mjs finds the table', near(tw, 840, 5) && near(td, 700, 8) && near(tz, 1.5, 0.02), `${tw} x ${td} at ${tz}`);
 if (!w.code) {      // the table hides a corner of the bench: that corner is the table's
-  const { scene } = await import(path.join(out, 'walk/scene.js')), none = () => {}; let part; scene.layers({ layer: none, room: none, flat: none, piece: none, quad: none, smooth: none, strips: (p) => { part = p; } });
+  const { scene } = await import(path.join(out, 'walk/scene.js')), none = () => {}; let part; const flats = []; scene.layers({ layer: none, room: none, flat: (_, z) => flats.push(z), piece: none, quad: none, smooth: none, strips: (p) => { part = p; } });
   const cut = sharp(path.join(out, 'walk/cut.webp')), size = await cut.metadata(), [left, top, width, height] = [part[4] * size.width, part[5] * size.height, part[6] * size.width, part[7] * size.height].map(Math.round), d = await cut.extract({ left, top, width, height }).raw().toBuffer(); let wood = 0; for (let j = 0; j < d.length; j += 4) if (d[j + 3] > 128 && d[j] > 1.5 * d[j + 2]) wood++;
   const whole = +w.text.match(/bench: (\d+)%/)?.[1]; check('a thing almost the colour of the wall stays whole', near(whole, 63, 3), `${whole}% of its outline`);
-  check('a thing never takes what is in front of it', w.text.includes('bench and table cross') && wood < 60, `${wood} px of the table in the bench`);
+  check('the legs at the back stand at their own distance', flats.filter((z) => near(z, T.far, 0.03)).length === 2, `flat at ${flats.join(', ')}`);
+  check('a thing never takes what is in front of it', wood < 60, `${wood} px of the table in the bench`);
 }
 const { items } = i.code ? { items: {} } : await import(path.join(out, 'items/items.js'));
 check('items.mjs cuts every piece on its own', items.cookies?.at.length === 7 && items.stew?.at.length === 4 && items.toast?.at.length === 2, i.code ? i.text.slice(-300) : `${items.cookies.at.length}, ${items.stew.at.length} and ${items.toast.at.length} pieces`);
+if (!i.code) {
+  const cut = (f) => sharp(path.join(out, f)).extract({ left: 212, top: 212, width: 600, height: 600 }).removeAlpha().resize(20, 20, { kernel: 'cubic', fit: 'fill' }).raw().toBuffer(), [a, b] = await Promise.all([cut('items/cookies-empty.webp'), cut('cookies-bare.png')]), worst = Math.max(...a.map((v, n) => Math.abs(v - b[n])));
+  check('shadows go away with what cast them', worst < 8 && items.cookies.at.every(([, , w, h]) => w < 204 && h < 204), `the empty plate is at worst ${worst} of 255 from the drawn one; the widest piece ${Math.max(...items.cookies.at.map((p) => p[2]))} px`);
+}
 check('items.mjs prepares the three sauces', near(items.stew?.ladle?.[0], 512, 12) && near(items.stew?.ladle?.[1], 512, 12) && items.stew.edge.every(([x, y]) => near(Math.hypot(x - 512, y - 512), 332, 12)) && items.toast?.spoon?.length === 12 && items.toast.pour.length === 1);
 if (w.code || i.code) { console.log(`\n${results.filter(Boolean).length}/${results.length} checks passed`); process.exit(1); }
 
@@ -132,8 +140,8 @@ async function noWebGL() {
 }
 async function calm() {
   const p = await open({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' }); await p.page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await p.page.waitForTimeout(500);
-  const s = await p.page.evaluate(() => ({ stacked: document.getElementById('journey').classList.contains('lj-root--stacked'), items: document.querySelectorAll('.lj-stage__item').length }));
-  check('[reduced motion] a page of photos, with every item', s.stacked && s.items === 3, JSON.stringify(s)); check('[reduced motion] neither the walk nor the pieces are fetched', !p.asked.some((u) => /room|cut|board|pieces|sauce|empty/.test(u))); await p.close();
+  const s = await p.page.evaluate(() => ({ stacked: document.getElementById('journey').classList.contains('lj-root--stacked'), items: document.querySelectorAll('.lj-stage__item').length, buttons: document.querySelector('.lj-stage__controls').offsetHeight > 0 }));
+  check('[reduced motion] a page of photos, with every item at hand', s.stacked && s.items === 3 && s.buttons, JSON.stringify(s)); check('[reduced motion] neither the walk nor the pieces are fetched', !p.asked.some((u) => /room|cut|board|pieces|sauce|empty/.test(u))); await p.close();
 }
 const looks = Promise.all([run('look.mjs', 'walk', path.join(out, 'walk')), run('look.mjs', 'items', path.join(out, 'items'))]);
 try {

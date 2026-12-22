@@ -10,7 +10,8 @@
 //     "vp": [x, y],            where the lines that go away meet: the height of the eyes
 //     "back": [[x, y], …],     the back wall: from its corner with the floor on the left, up, over the roof, down to the one on the right
 //     "things": [{ "name", "at": [shapes], "touch": [x, y] or [[x, y], …], "step": 0 }],
-//     "table": { "top": [far left, far right, near right, near left], "foot": y, "at": [shapes], "picture": "table.png" } },
+//     "table": { "top": [far left, far right, near right, near left], "foot": y, "legs": [shapes], "picture": "table.png" } },   legs: exact, the
+//                              ones at the back too. Without them (a cloth, one foot) all that is under the near edge goes with the table
 //   "street": { "steps": ["street.jpg", "street-empty.png"], "vp": [x, y], "door": [x0, y0, x1, y1], "things": […] } }   (optional)
 // The inside photo is taken from the door, with no door frame in it (crop it off). The street photo faces the front squarely.
 // shape: a box [x0, y0, x1, y1] or an outline [[x, y], …], drawn with some room around the thing. Things go from the farthest to the
@@ -32,13 +33,23 @@ async function apart({ steps, things = [] }) {
   for (const t of things) t.shapes = [...(t.at ?? []), ...(t.thread ?? []), ...(t.whole ?? [])];
   for (let s = 0; s < steps.length - 1; s++) {
     const mine = things.filter((t) => (t.step ?? 0) === s); if (!mine.length) stop(`nothing is said to leave between ${steps[s]} and ${steps[s + 1]}`);
-    const of = (list) => drawn(list, W, H, k), where = await of(mine.flatMap((t) => t.shapes)), { picture, moved } = align(now, await read(here(steps[s + 1]), W, H), where);
+    const of = (list) => drawn(list, W, H, k), slack = Math.round(8 * k), where = grow(await of(mine.flatMap((t) => t.shapes)), W, H, slack),      // nobody draws an outline to the pixel
+      { picture, moved } = align(now, await read(here(steps[s + 1]), W, H), where);
     console.log(`${steps[s + 1]}: ${round(moved / k, 1)} px out of place${moved > 0.5 ? ', put back' : ''}`); if (moved > 0.05 * W) stop('that is another view: ask for the picture again');
     const p = peel(now, picture, { where, fine: await of(mine.flatMap((t) => t.thread ?? [])), whole: await of(mine.flatMap((t) => t.whole ?? [])), solid: true, k });
-    // where two outlines cross, a pixel goes to the last one of the list: the nearer thing, which hides the other
-    const areas = await Promise.all(mine.map(async (t) => { const m = await of(t.shapes); return { t, m, n: m.reduce((a, b) => a + b, 0) }; })), owner = new Int16Array(W * H).fill(-1);
+    for (const [x0, y0, x1, y1] of p.missed.slice(0, 6)) console.log(`  ! something else went away at [${[x0, y0, x1, y1].map((v) => Math.round(v / k))}]: it is outside every outline. Widen the nearest one, or add a thing`);
+    // the table, seen from the front: under its near edge a board, and under the board, between its legs, whatever is behind
+    const { top: [, , pr, pl], foot, legs = [] } = things.find((t) => t.top) ?? { top: [], foot: 0 }, edge = (x) => pl[1] + (x - pl[0]) * (pr[1] - pl[1]) / (pr[0] - pl[0]), front = legs.filter((b) => b[3] > foot - 12).sort((a, b) => a[0] - b[0]);
+    const ends = !pl ? [] : Array.from({ length: 60 }, (_, i) => { const x = pl[0] + (0.2 + i / 100) * (pr[0] - pl[0]); let y = Math.round((edge(x) + 6) * k); while (y < H && p.mask[y * W + Math.round(x * k)]) y++; return y; }).sort((a, b) => a - b), board = (ends[30] ?? 0) + 1, open = front.length > 1 && board < 0.4 * pl[1] * k + 0.6 * foot * k ? [front[0][2] + 8, front.at(-1)[0] - 8] : [0, 0];
+    // where two outlines cross, a pixel goes to the last one of the list: the nearer thing, which hides the other. Just outside, to the one beside it
+    const areas = await Promise.all(mine.map(async (t) => { const m = await of(t.shapes);
+      if (t.top) for (let i = 0; i < W * H; i++) { const x = (i % W) / k, y = i / W | 0; if (y < edge(x) * k - 2 || (y > board && x > open[0] && x < open[1])) m[i] = 0; }
+      if (t.under) for (let i = 0; i < W * board; i++) m[i] = 0;
+      return { t, m, n: m.reduce((a, b) => a + b, 0) }; })), owner = new Int16Array(W * H).fill(-1);
+    areas.forEach(({ m }, j) => { const g = grow(m, W, H, slack); for (let i = 0; i < W * H; i++) if (g[i]) owner[i] = j; }); const beside = Int16Array.from(owner); owner.fill(-1);
     areas.forEach(({ t, m }, j) => { const both = new Map(); for (let i = 0; i < W * H; i++) if (m[i]) { if (owner[i] >= 0 && p.alpha[i] > 0.5) both.set(owner[i], (both.get(owner[i]) ?? 0) + 1); owner[i] = j; }
-      if (t.name !== 'table top') for (const [o, n] of both) if (n > 100 * k * k) console.log(`  ! ${areas[o].t.name} and ${t.name} cross: ${n} px go to ${t.name}. If some are not its own, draw its outline along its edge there`); });
+      if (!t.own) for (const [o, n] of both) if (n > 100 * k * k) console.log(`  ! ${areas[o].t.name} and ${t.name} cross: ${n} px go to ${t.name}. If some are not its own, draw its outline along its edge there`); });
+    for (let i = 0; i < W * H; i++) if (owner[i] < 0) owner[i] = beside[i];
     areas.forEach(({ t, n }, j) => { const alpha = new Float32Array(W * H); let x0 = W, y0 = H, x1 = 0, y1 = 0, seen = 0; for (let i = 0; i < W * H; i++) { if (owner[i] !== j || p.alpha[i] < 0.02) continue; const x = i % W, y = i / W | 0; alpha[i] = p.alpha[i]; seen += alpha[i]; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1); }
       console.log(`  ${t.name}: ${Math.round(100 * seen / n)}% of its outline`); if (seen < 0.02 * n) stop(`${t.name}: ${steps[s]} and ${steps[s + 1]} look the same there. Is it still in the second one, or are its shapes wrong? If it has the colour of what is behind it, outline it in "whole"`); Object.assign(t, { alpha, color: p.color, box: [x0, y0, x1, y1] }); });
     now = p.below;
@@ -53,7 +64,10 @@ const atlas = (place, name) => { const a = pack(place.things, place.W); for (con
 
 // ---- the room: everything comes from the vanishing point and the back wall. Z = 1 is the door: the nearest floor in the photo ----
 const { table } = inside, [VX, VY] = inside.vp, [fl, fr, nr, nl] = table.top, front = Math.max(nl[1], nr[1]);
-inside.things = [...inside.things ?? [], { name: 'table', at: table.at, whole: table.whole, thread: table.thread, step: table.step }, { name: 'table top', whole: [table.top], step: table.step }];
+// The table from its measures: its top, what is seen of it from the front, and each leg at the back, at its own distance.
+const step = table.step, own = true, legs = (table.legs ?? []).map((s) => ({ s, b: typeof s[0] === 'number' ? s : [Math.min, Math.max].flatMap((f) => [0, 1].map((c) => f(...s.map((p) => p[c])))) })), back = legs.filter(({ b }) => b[3] < table.foot - 12);
+inside.things = [...inside.things ?? [], { name: 'table', own, at: table.at ?? [[nl[0] - 12, Math.min(nl[1], nr[1]), nr[0] + 12, table.foot + 10]], whole: legs.filter((l) => !back.includes(l)).map((l) => l.s), step, top: table.top, foot: table.foot, legs: legs.map((l) => l.b) },
+  ...back.map(({ s, b }, i) => ({ name: `back leg ${i + 1}`, own, at: [[b[0] - 10, b[1], b[2] + 10, b[3] + 8]], whole: [s], under: true, touch: [(b[0] + b[2]) / 2, b[3]], step })), { name: 'table top', own, whole: [table.top], step }];
 const room = await apart(inside), door = street?.door, eye = door && door[3] - street.vp[1];
 const FLOOR = room.h - VY, S = street ? FLOOR / eye : 1;
 const BACK = FLOOR / (inside.back[0][1] - VY), wall = inside.back.map(([x, y]) => [(x - VX) * BACK, (y - VY) * BACK]);
@@ -62,6 +76,7 @@ const depth = ([x, y]) => { const dx = x - VX, dy = y - VY; let z = BACK; wall.f
 const Zn = FLOOR / (table.foot - VY), TOP = (front - VY) * Zn, far = (p) => TOP / (p[1] - VY), space = [fl, fr, nr, nl].map((p) => [(p[0] - VX) * far(p), far(p)]);
 const wide = (space[1][0] - space[0][0] + space[2][0] - space[3][0]) / 2, [pw, ph] = await sizeOf(here(table.picture)), F = wide * ph / pw / ((space[0][1] + space[1][1] - space[2][1] - space[3][1]) / 2), deep = wide * ph / pw;
 if (!(F > 0.55 * UNIT && F < 2.6 * UNIT)) stop(`the table does not fit: from above it would be ${round(pw / ph)} times as wide as deep. Check its corners, its foot, vp and the shape of ${table.picture}`);
+for (const t of room.things) if (t.under) t.z = Math.min(depth(t.touch), 0.995 * Math.min(space[0][1], space[1][1]));      // under the top, never behind it
 const X = (space[0][0] + space[1][0] + space[2][0] + space[3][0]) / 4, Z = (space[0][1] + space[2][1]) / 2, half = wide / 2, reach = deep / F / 2;
 
 // ---- the street, in the same units: its door is as wide as the room's, or as high as the eyes say ----
@@ -69,9 +84,9 @@ const lines = [], num = (v) => JSON.stringify(v, (_, x) => (typeof x === 'number
 const thing = (t, z, px = (x) => x, py = (y) => y) => { const [x, y, w, h, ...uv] = t.part, box = [px(x), py(y), px(x + w) - px(x), py(y + h) - py(y), ...uv], touch = t.z ? [] : typeof t.touch[0] === 'number' ? [t.touch] : t.touch, Zs = touch.map((p) => [px(p[0]), z(p)]);
   t.far = t.z ?? Zs.reduce((s, q) => s + q[1], 0) / Zs.length; return `${Zs.length > 1 ? `strips(${num(box)}, ${num(box[1])}, ${num(box[1] + box[3])}, ${num([box[0], Zs[0][1]])}, ${Zs.filter(([v]) => v > box[0] && v < box[0] + box[2]).map(num).concat(num([box[0] + box[2], Zs.at(-1)[1]])).join(', ')})` : `flat(${num(box)}, ${num(t.far)})`};   // ${t.name}`; };
 const sorted = (things, ...how) => things.map((t) => [thing(t, ...how), t.far]).sort((a, b) => b[1] - a[1]).map((r) => r[0]);
-const nearest = street ? 1 : 0.98 * Math.min(1, ...[[0, 0], [UNIT, 0], [0, room.h], [UNIT, room.h], [0, VY], [UNIT, VY], [VX, 0]].map(depth));
+const nearest = street ? 0.9 : 0.98 * Math.min(1, ...[[0, 0], [UNIT, 0], [0, room.h], [UNIT, room.h], [0, VY], [UNIT, VY], [VX, 0]].map(depth));
 atlas(room, 'cut'); save(room.empty, 'room', room.k); save(room.photo, `still-${street ? 2 : 1}`, room.k, 80);
-const [body, top] = room.things.slice(-2), others = room.things.slice(0, -2);
+const top = room.things.at(-1), body = room.things.find((t) => t.top), others = room.things.filter((t) => t !== top && t !== body);
 lines.push(`layer('room', { goesOn: true }); room(${num([0, 0, UNIT, room.h])}, ${num(inside.back)}, ${num(nearest)}, ${num(BACK)});`, `layer('cut');`, ...sorted(others, depth), thing({ ...body, z: Zn }),
   `piece(${num(top.part)}, ${[fl, fr, nr, nl].map((p) => num([...p, far(p)])).join(', ')});   // table top`,
   `layer('board', { alpha: (v) => smooth((v.pitch - 0.1) / 0.3) });   // the same, sharp from above`,
@@ -80,11 +95,15 @@ let open = { w: UNIT, h: room.h, vp: [VX, VY] }, start = 0;
 if (street) {
   const [x0, , x1, y1] = door, mid = (x0 + x1) / 2, px = (x) => VX + (x - mid) * S, py = (y) => VY + FLOOR + (y - y1) * S, z = ([, y]) => FLOOR / (py(y) - VY);
   street.things = [...street.things ?? [], { name: 'door', whole: [door], step: street.steps.length - 1, z: 1 }];
-  // what the door shows in the photo goes away as the camera comes near: behind it is the room
+  // what the door shows in the photo goes away as the camera comes near: behind it is the room. The two never match (the photo is taken from
+  // farther away): if that inside is dark, it lights up little by little; if it is seen well, it changes at once, or everything is seen twice
   const last = street.steps.at(-1); street.steps.push(last); const out = await apart(street), leaf = out.things.at(-1), hole = grow(await drawn([door], out.W, out.H, out.k), out.W, out.H, -1), wall = { W: out.W, H: out.H, d: Buffer.from(out.empty.d) }; leaf.color = out.empty;
   for (let i = 0; i < out.W * out.H; i++) if (hole[i]) wall.d[i * 4 + 3] = 0; atlas(out, 'street-cut'); save(wall, 'street', out.k); save(out.photo, 'still-1', out.k, 80);
+  const bright = (pic, [a, b, c, e], k) => { let t = 0, n = 0; for (let y = Math.max(0, Math.round(b * k)); y < Math.min(pic.H, e * k); y += 2) for (let x = Math.max(0, Math.round(a * k)); x < Math.min(pic.W, c * k); x += 2) { const i = (y * pic.W + x) * 4; t += pic.d[i] + pic.d[i + 1] + pic.d[i + 2]; n += 3; } return t / n; };
+  const dark = bright(out.photo, door, out.k) < 0.6 * bright(room.photo, [0, 0, UNIT, room.h], room.k), seen = out.h * 390 / 844; console.log(`the inside is ${dark ? 'dark' : 'seen well'} from the street`);
+  if (x1 - x0 > 0.8 * seen) console.log(`  ! on a phone only ${Math.round(seen)} px of the street are seen, and the door is ${Math.round(x1 - x0)}: there the walk starts at the door. A photo from farther away would show the house too`);
   start = px(street.vp[0]) - VX; const whole = num([px(0), py(0), UNIT * S, out.h * S]), until = `until: 0.985${Math.abs(start) > 0.5 ? `, from: ${num(start)}` : ''}`, near = out.things.slice(0, -1);
-  lines.push(`layer('street-cut', { ${until}, alpha: (v, u) => 1 - smooth((u - 0.3) / 1.2) });`, thing(leaf, z, px, py), `layer('street', { ${until} });`,
+  lines.push(`layer('street-cut', { ${until}, alpha: (v, u) => 1 - smooth(${dark ? '(u - 0.3) / 1.2' : '(u - 0.05) / 0.4'}) });`, thing(leaf, z, px, py), `layer('street', { ${until} });`,
     `piece(${whole}, ${[[0, 0], [UNIT, 0], [UNIT, y1], [0, y1]].map(([x, y]) => num([px(x), py(y), 1])).join(', ')});   // the front of the house`,
     `piece(${whole}, ${[[0, y1], [UNIT, y1], [UNIT, out.h], [0, out.h]].map(([x, y]) => num([px(x), py(y), z([x, y])])).join(', ')});   // the ground`);
   if (near.length) lines.push(`layer('street-cut', { ${until} });`, ...sorted(near, z, px, py));

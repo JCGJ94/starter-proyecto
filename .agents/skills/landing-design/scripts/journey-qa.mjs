@@ -15,6 +15,8 @@
 //   --only V        desktop | mobile (default: both)
 //   --mask SELS     comma-separated selectors painted over in every screenshot: parts that change
 //                   by design and are not the journey (a header that hides on scroll down, a marquee)
+//   --gl software   on a machine without a graphics card: draw WebGL by software and tell the page that it has
+//                   one. Without it a photo walk (route H) stays on its photos. Slow: do not read its pacing
 //
 // What it measures, per viewport (desktop 1280×720, mobile 390×844 touch):
 //   errors      console errors, page errors, failed or 4xx/5xx requests
@@ -46,7 +48,7 @@ catch { console.error('Playwright is not installed; install it to run this check
 const args = process.argv.slice(2);
 if (args[0] === 'compare') { compare(args[1], args[2]); process.exit(0); }
 
-const opt = { journey: null, cta: null, out: 'journey-qa-out', label: null, step: 0.1, settle: 150, only: null, mask: null };
+const opt = { journey: null, cta: null, out: 'journey-qa-out', label: null, step: 0.1, settle: 150, only: null, mask: null, gl: null };
 const url = args.find((a, i) => !a.startsWith('--') && !(args[i - 1] || '').startsWith('--'));
 for (let i = 0; i < args.length; i++) {
   if (!args[i].startsWith('--')) continue;
@@ -77,6 +79,13 @@ const LCP_INIT = () => {
       }
     }).observe({ type: 'largest-contentful-paint', buffered: true });
   } catch {}
+};
+
+// The page is told that it has a graphics card (37446: the name of the card)
+const CARD_INIT = () => {
+  const get = HTMLCanvasElement.prototype.getContext, ask = WebGL2RenderingContext.prototype.getParameter;
+  HTMLCanvasElement.prototype.getContext = function (type, o) { return get.call(this, type, o && { ...o, failIfMajorPerformanceCaveat: false }); };
+  WebGL2RenderingContext.prototype.getParameter = function (p) { return p === 37446 ? 'a graphics card' : ask.call(this, p); };
 };
 
 async function differ(browser) {
@@ -144,6 +153,7 @@ async function runViewport(browser, name, diff, outDir) {
   const dir = path.join(outDir, name); fs.mkdirSync(dir, { recursive: true });
   const ctx = await browser.newContext(VIEWPORTS[name]);
   await ctx.addInitScript(LCP_INIT);
+  if (opt.gl) await ctx.addInitScript(CARD_INIT);
   const page = await ctx.newPage();
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 200)); });
@@ -153,6 +163,7 @@ async function runViewport(browser, name, diff, outDir) {
 
   await page.goto(url, { waitUntil: 'load' });
   await sleep(2500);
+  if (opt.gl) await page.waitForSelector('.has-chain', { state: 'attached', timeout: 30000 }).catch(() => {});
   const load = await page.evaluate(() => ({ lcp: window.__qa.lcp, lcpEl: window.__qa.lcpEl }));
   res.lcp = Math.round(load.lcp); res.lcpEl = load.lcpEl;
   const s0 = await stepState(page);
@@ -350,7 +361,7 @@ function compare(a, b) {
   console.log(`\nwrote ${path.join(a, 'compare.html')}`);
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(opt.gl ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {});
 const diff = await differ(browser);
 fs.mkdirSync(opt.out, { recursive: true });
 const report = { label: opt.label, url, date: new Date().toISOString(), step: opt.step, settle: opt.settle, mask: opt.mask, viewports: [] };

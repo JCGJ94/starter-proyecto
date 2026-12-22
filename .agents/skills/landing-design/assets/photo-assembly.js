@@ -13,7 +13,7 @@
 //                                Two more numbers, angle and size, for a piece drawn with another one's picture
 //   seconds: 1.6,                the whole of it: 1.5 to 1.75, never over 2
 //   drop: (i, n) => [start, fall, turn],   when piece i of n is let go and how long it falls (seconds), and how much it turns
-//                                on the way (radians). By default, one after another
+//                                on the way (radians). By default, one after another, once the sauce is under them
 //   spoon: [[x, y], …],          a sauce under the food: it appears along the way of the spoon
 //   ladle: [x, y], edge: [[x, y], …],      or a stew: one ladleful falls here and spreads to its edge
 //   lines: [[width, [[x, y], …]], …], pour: [[start, seconds], …],         sauces on top: the way each one is poured
@@ -32,13 +32,13 @@ const smooth = (p) => p.slice(1, -2).flatMap((b, i) => { const [a, , c, d] = p.s
 /** The way of a spoon, each point with the direction across it. */
 const across = (way) => smooth(way).map(([x, y], i, p) => { const [u, v] = p[Math.max(0, i - 1)], [m, n] = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(m - u, n - v); return [x, y, (v - n) / l, (m - u) / l]; });
 /** One after another, all of them down 0.45 s before the end, each one with its own turn. */
-const inTurn = (seconds) => (i, n) => [i * Math.min(0.12, (seconds - 0.75) / Math.max(1, n - 1)), 0.3, (chance(i) - 0.5) * 0.8];
+const inTurn = (seconds, from) => (i, n) => [from + i * Math.min(0.12, (seconds - 0.75 - from) / Math.max(1, n - 1)), 0.3, (chance(i) - 0.5) * 0.8];
 
 const height = (s, T) => { if (s < T) return LIFT * (1 - (s / T) ** 2); const b = (s - T) / (2 * T * Math.sqrt(HOP / LIFT)); return b < 1 ? 4 * HOP * b * (1 - b) : 0; };
 
 /** g: 0 = empty plate, 1 = the finished item: nothing is drawn, its photo is on the page.
  * @param {any} item one of items.js @param {string} base its folder */
-export function buildAssembly({ id, at, seconds = 1.6, drop = inTurn(seconds), spoon, ladle, edge, lines = [], pour: pours = [] }, base) {
+export function buildAssembly({ id, at, seconds = 1.6, spoon, ladle, drop = inTurn(seconds, spoon || ladle ? 0.45 : 0), edge, lines = [], pour: pours = [] }, base) {
   const way = spoon && across(spoon), [bx, by] = ladle ?? [], el = document.createElement('canvas'), ctx = el.getContext('2d');
   const ways = lines.map(([width, p]) => { const q = smooth([p[0], ...p, p.at(-1), p.at(-1)]), path = new Path2D(); q.forEach(([x, y]) => path.lineTo(x, y)); return { width, path, length: q.reduce((s, [x, y], i) => s + Math.hypot(x - q[Math.max(0, i - 1)][0], y - q[Math.max(0, i - 1)][1]), 0) }; });
   let img = null, shade = null, sheet = null, size = 0, turn = 0;

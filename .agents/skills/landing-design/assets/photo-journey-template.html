@@ -15,7 +15,7 @@
   <link rel="preload" as="image" href="fixtures/out/photo/walk/still-1-m.webp" media="(max-width: 860px)" />
   <style>
     :root {
-      /* canvas: the darkest large colour of the photos; text: near white, it goes over them */
+      /* over dark photos: canvas = their darkest large colour, text near white. Over light ones, the other way round. The veil behind the text is canvas */
       --lj-canvas: #1d140d; --lj-surface: #3a2617; --lj-text: #fff8ef; --lj-muted: #e3cfb4; --lj-border: rgb(255 248 239 / .35);
       --lj-accent: #a9521a; --lj-on-accent: #fff8ef; --lj-radius: 6px;
       --lj-font-display: Georgia, "Times New Roman", serif; --lj-font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -33,8 +33,9 @@
     #journey h1.lj-copy__title { font-size: clamp(3.25rem, 8vw, 7rem); }
     #journey .lj-copy__eyebrow { color: var(--lj-muted); }
     /* the name of each item, big, on the table itself: no box, no numbers, no arrows. The scroll moves the items */
-    #journey .lj-stage__controls { display: none; }
-    #journey .lj-stage__panel { left: 5vw; right: 5vw; bottom: 6vh; width: auto; padding: 0; border: 0; background: none; text-shadow: 0 4px 30px rgb(0 0 0 / .6); }
+    #journey:not(.lj-root--stacked) .lj-stage__controls { display: none; }      /* the still page needs them to reach every item */
+    #journey .lj-stage__panel { left: 5vw; right: 5vw; bottom: 6vh; width: auto; padding: 0; border: 0; background: none; text-shadow: 0 4px 30px var(--lj-canvas); }
+    #journey .lj-btn { text-shadow: none; }
     #journey .lj-stage__title { margin: 0 0 10px; font: 600 .78rem var(--lj-font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--lj-muted); }
     #journey .lj-stage__name { max-width: 55%; padding-bottom: .16em; font-size: clamp(3rem, min(8vw, 15vh), 9rem); line-height: .9; }
     #journey .lj-stage__desc { max-width: min(46ch, 40vw); }
@@ -45,7 +46,10 @@
   <a class="skip" href="#after-journey">Skip the walk</a>
   <header class="site-header"><a class="brand" href="#top">BRAND</a><a class="button" href="#book">Book a table</a></header>
   <main id="top">
-    <section id="journey" aria-label="A walk through BRAND"></section>
+    <section id="journey" aria-label="A walk through BRAND">
+      <!-- what crawlers and visitors without JavaScript get: the same words as below, and the names of the items -->
+      <div data-lj-fallback><h1>BRAND</h1><p>The promise, in one line.</p><p><a class="button" href="#book">Book a table</a></p></div>
+    </section>
     <!-- The journey is one chapter: the rest of the page goes on in normal flow (sections.md, "Journey pages"). -->
     <section id="after-journey" class="after"><h2>What guests say</h2><p>Real quotes, with their source.</p></section>
     <section id="book" class="after"><h2>Book a table</h2><p><a class="button" href="tel:+000000000">Call us</a></p></section>
@@ -72,6 +76,7 @@
     mountJourney(document.getElementById('journey'), {
       walk: (host, opts) => buildWalk(host, { scene, base: WALK, ...opts }),
       chrome: { route: false, counter: false },
+      // labels: { hint, route, goTo, prev, next, of }: the few words the engine writes, when the page is not in English
       // frames: which part of the walk, 0 to 10, each scene goes through. Without a street photo the first one is the room
       sections: [
         { id: 'street', frames: [0, 2], scroll: 1, ...still('still-1'), alt: 'The front of the house, with the door open', heading: 1, eyebrow: 'What it is · where it is', title: 'BRAND', body: 'The promise, in one line.', cta: book },

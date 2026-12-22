@@ -8,13 +8,14 @@
 //     "steps": ["soup.jpg", "soup-1.png", …, "soup-empty.png"],   the photo; what lands last, taken away; … ; the bare plate
 //     "plate": [cx, cy, rx, ry],   its edge, or an outline [[x, y], …]: a few pixels off do not matter. Not needed if the photo is a cut-out
 //     "beside": [shapes],          what sticks out of the plate: the handle of a pan
-//     "split": { "0": [shapes] },  only if pieces of one step that touch must fall apart: one shape round each of them
+//     "split": { "0": [shapes] },  only if pieces of one step that touch must fall apart: the outline of each one
+//     "whole": { "0": [shapes] },  only for food of the colour of the sauce it lies in: its exact outline
 //     "sauce": "ladle",            the last thing taken away is a sauce under the food: a stew ("ladle") or spread with a "spoon"
 //     "lines": [[width, [[x, y], …]], …],   the first thing taken away is a sauce on top: the way each line was poured
 //     "seconds": 1.6 }] }
 import fs from 'node:fs';
 import path from 'node:path';
-import { align, apart, clamp, drawn, grow, image, pack, peel, read, sizeOf, soften } from './pixels.mjs';
+import { align, apart, clamp, drawn, grow, image, islands, pack, peel, read, sizeOf, soften } from './pixels.mjs';
 
 const N = 1024, file = path.resolve(process.argv[2]), spec = JSON.parse(fs.readFileSync(file, 'utf8')), here = (f) => path.resolve(path.dirname(file), f), to = here(spec.to), stop = (m) => { console.error('✗ ' + m); process.exit(1); };
 fs.mkdirSync(to, { recursive: true });
@@ -41,7 +42,11 @@ function cutout({ d }, m) {
 const saves = [], save = (pic, name) => saves.push(image(pic).webp({ quality: 86, alphaQuality: 90, effort: 5 }).toFile(path.join(to, name + '.webp')));
 /** The pieces of a mask, from the back of the plate to the front. shapes: the ones drawn where telling them apart needs an eye. */
 async function pieces({ mask, alpha, color }, shapes = []) {
-  const label = apart(mask, N); let next = N * N; for (const s of shapes) { const m = await drawn([s], N, N); next++; for (let i = 0; i < N * N; i++) if (mask[i] && m[i]) label[i] = next; }
+  const label = apart(mask, N), first = N * N, cut = new Set(), sizes = []; for (const s of shapes) { const m = await drawn([s], N, N); let n = 0; for (let i = 0; i < N * N; i++) if (mask[i] && m[i]) { if (label[i] < first) cut.add(label[i]); label[i] = first + sizes.length; n++; } sizes.push(n); }
+  if (cut.size) {      // a little that is left round the shapes goes with the nearest one
+    const rest = islands(label.map((l) => (cut.has(l) ? 1 : 0)), N).filter((q) => q.length < 0.3 * Math.min(...sizes)), free = new Uint8Array(N * N), q = []; for (const r of rest) for (const i of r) free[i] = 1; for (let i = 0; i < N * N; i++) if (label[i] >= first) q.push(i);
+    for (const i of q) for (const j of [i - 1, i + 1, i - N, i + N]) if (free[j]) { free[j] = 0; label[j] = label[i]; q.push(j); }
+  }
   const list = new Map(); for (let i = 0; i < N * N; i++) if (label[i]) { const p = list.get(label[i]) ?? { n: 0, y: 0 }; p.n++; p.y += i / N | 0; list.set(label[i], p); }
   const few = [...list].filter(([, p]) => p.n > 60).sort(([, a], [, b]) => a.y / a.n - b.y / b.n).map(([l]) => l), turn = new Map(few.map((l, j) => [l, j + 1])); for (let i = 0; i < N * N; i++) label[i] = turn.get(label[i]) ?? 0;
   // the soft edge round a piece goes with it
@@ -57,7 +62,7 @@ for (const item of spec.items) {
   const photo = await read(here(steps[0]), N, N), clear = photo.d.some((v, i) => i % 4 === 3 && v < 10); let now = photo; const groups = [], out = { id, seconds };
   for (let s = 0; s < steps.length - 1; s++) {
     const { picture, moved } = align(now, await read(here(steps[s + 1]), N, N)); if (moved > 0.05 * N) stop(`${steps[s + 1]} is another view (${Math.round(moved)} px away): ask for it again`);
-    const p = peel(now, picture, { over: 22, crumb: 0.02 }), share = p.mask.reduce((a, b) => a + b, 0) / (N * N); if (share < 0.002 || share > 0.7) stop(`${steps[s + 1]} changes ${(100 * share).toFixed(1)}% of ${steps[s]}: ask for it again`);
+    const p = peel(now, picture, { over: 22, crumb: 0.02, whole: item.whole?.[s] && await drawn(item.whole[s], N, N) }), share = p.mask.reduce((a, b) => a + b, 0) / (N * N); if (share < 0.002 || share > 0.7) stop(`${steps[s + 1]} changes ${(100 * share).toFixed(1)}% of ${steps[s]}: ask for it again`);
     const last = s === steps.length - 2, how = item.lines && s === 0 ? 'on top' : item.sauce && last ? item.sauce : 'pieces'; let n = '';
     if (how === 'pieces') { const g = await pieces(p, item.split?.[s]); groups.unshift(g); n = `${g.length} `; }
     else if (how !== 'on top') { const m = grow(p.mask, N, N, 1), a = soften(m, N, N, 1, 1), xs = [], ys = []; let x = 0, y = 0; for (let i = 0; i < N * N; i++) if (p.mask[i]) { xs.push(i % N); ys.push(i / N | 0); x += i % N; y += i / N | 0; } x /= xs.length; y /= ys.length;
