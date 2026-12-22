@@ -121,11 +121,11 @@ Write `items.json` (the header of `items.mjs` has every field), check it with `l
 node scripts/photo-journey/items.mjs items.json && node scripts/photo-journey/look.mjs items <the folder "to">
 ```
 
-Pieces that touch are told apart where they narrow. Those that must still be separated get a shape each in `split`. Sauces are never dropped: `ladle` (a stew), `spoon` (spread under the food), `lines` (poured on top).
+With more than four or five items, finish one of each kind first (loose pieces, a pile, a stew), show it, and then do the rest. Pieces that touch are told apart where they narrow. Those that must still be separated get a shape each in `split`. Sauces are never dropped: `ladle` (a stew), `spoon` (spread under the food), `lines` (poured on top).
 
 ### 6. The page
 
-Start from the template, or mount the same configuration in the project's framework:
+Start from the template, or take it to the project's framework: its tokens and `#journey` rules to the global stylesheet, and its configuration to a component:
 
 ```tsx
 'use client';   // React / Next.js, strict TypeScript. The configuration is the template's, with these three lines typed
