@@ -53,6 +53,14 @@ Push, PR, merge, deploy y datos reales quedan siempre fuera: el coordinador para
 
 Las skills viven en `.agents/skills/` (estándar Agent Skills, las leen Codex, Pi y OpenCode). `.claude/skills/<skill>` son enlaces simbólicos a esas carpetas para Claude Code. En Windows sin `core.symlinks` el enlace aparece como un archivo de texto; en Linux o macOS funciona tras clonar.
 
+**Recorrido de fotos con una sola orden** (`landing-design`). El scroll lleva de la calle a la mesa, y allí cada plato o producto se monta solo. Sin vídeo. Deja las fotos en una carpeta y pide:
+
+> Haz la landing con el recorrido de fotos. Las fotos están en `<carpeta>`.
+
+- Fotos: el interior recto desde la puerta, la mesa desde arriba y cada plato desde arriba. La fachada es opcional.
+- Herramientas: `sharp`, `playwright` y un modelo que edite fotos. Sin ese modelo, sirven las mismas fotos hechas quitando cosas.
+- Detalle: `.agents/skills/landing-design/references/photo-journey.md`.
+
 ## OpenCode
 
 - `.opencode/agents/` incluye `coordinator.md` (agente primario) y cuatro especialistas: `explorer`, `planner`, `implementer`, `verifier`.
