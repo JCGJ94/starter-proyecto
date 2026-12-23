@@ -41,15 +41,18 @@ async function scrollToY(page, y, settle = 700) {
   await page.evaluate((y) => window.scrollTo(0, y), y);
   await sleep(settle);
 }
-// currentTime of the most visible scene's video
+// currentTime of the most visible scene's video, at rest: without a graphics card a seek can take longer than the wait after a scroll
 async function visibleVideo(page) {
-  return page.evaluate(() => {
+  const read = () => page.evaluate(() => {
     const scenes = [...document.querySelectorAll('.lj-scene')];
     let best = null, op = -1;
     scenes.forEach((s, i) => { const o = parseFloat(s.style.opacity || 0); if (o > op) { op = o; best = { i, s }; } });
     const v = best && best.s.querySelector('video');
-    return v ? { seg: best.i, t: v.currentTime, dur: v.duration, seekEnd: v.seekable.length ? v.seekable.end(0) : 0, src: v.src } : { seg: best ? best.i : -1, t: null };
+    return v ? { seg: best.i, t: v.currentTime, seeking: v.seeking, dur: v.duration, seekEnd: v.seekable.length ? v.seekable.end(0) : 0, src: v.src } : { seg: best ? best.i : -1, t: null };
   });
+  let v = await read();
+  for (let i = 0; i < 20; i++) { await sleep(150); const next = await read(), rest = !next.seeking && next.t === v.t; v = next; if (rest) break; }
+  return v;
 }
 // Mean absolute RGB difference between two PNG screenshots, computed in the page.
 async function imageDiff(page, a, b) {
