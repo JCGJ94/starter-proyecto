@@ -9,7 +9,7 @@
 //     "plate": [cx, cy, rx, ry],   its edge, if it is an ellipse; if not, its outline [[x, y], …]. Up to 8 px off. Not needed if the photo is a cut-out
 //     "beside": [shapes],          what sticks out of the plate: the handle of a pan
 //   only if the pieces of a step do not come out right ("0": those that go between steps[0] and steps[1]; "1", the next):
-//     "split": { "0": [shapes] },  pieces that touch and must fall apart: the outline of each one
+//     "split": { "0": [shapes] },  pieces that touch and must fall apart: the exact outline of each one
 //     "whole": { "0": [shapes] },  food of the colour of the sauce it lies in: its exact outline
 //     "pieces": { "0": [shapes] }, the sauce round the food was drawn again: the outline of every piece, up to 8 px off. Nothing else falls
 //     "sauce": "ladle",            the last thing taken away is a sauce under the food: a stew ("ladle") or spread with a "spoon"

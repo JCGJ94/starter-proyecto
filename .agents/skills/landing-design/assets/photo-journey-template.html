@@ -15,8 +15,8 @@
   <link rel="preload" as="image" href="fixtures/out/photo/walk/still-1-m.webp" media="(max-width: 860px)" />
   <style>
     :root {
-      /* the table decides: the names of the items lie on it with nothing behind. A dark table: text near white, and canvas the darkest
-         large colour of the photos. A light one: the other way round. Behind the other texts, canvas is the veil */
+      /* the walk and the page. Canvas is the veil behind the words, so it is always dark: the darkest large colour of the photos (a light
+         one fogs them). Text: near white. The table has its own colours, below */
       --lj-canvas: #1d140d; --lj-surface: #3a2617; --lj-text: #fff8ef; --lj-muted: #e3cfb4; --lj-border: rgb(255 248 239 / .35);
       --lj-accent: #a9521a; --lj-on-accent: #fff8ef; --lj-radius: 6px;
       --lj-font-display: Georgia, "Times New Roman", serif; --lj-font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -31,17 +31,22 @@
     .button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: var(--lj-radius); background: var(--lj-accent); color: var(--lj-on-accent); font-weight: 600; text-decoration: none; }
     .after, [data-lj-fallback] { padding: clamp(96px, 14vh, 160px) clamp(20px, 5vw, 72px); }
 
-    #journey h1.lj-copy__title { font-size: clamp(3.25rem, 8vw, 7rem); }
     #journey :is(.lj-copy__eyebrow, .lj-hint) { color: var(--lj-text); }
-    /* the name of each item, big, on the table itself: no box, no numbers, no arrows. The scroll moves the items */
-    #journey:not(.lj-root--stacked) .lj-stage__controls { display: none; }      /* the still page needs them to reach every item */
-    #journey .lj-stage__panel { left: 5vw; right: 5vw; bottom: 6vh; width: auto; padding: 0; border: 0; background: none; }
-    #journey :is(.lj-copy, .lj-hint, .lj-stage__panel) { text-shadow: 0 0 12px var(--lj-canvas), 0 4px 30px var(--lj-canvas); }
     #journey .lj-btn { text-shadow: none; }
-    #journey .lj-stage__title { margin: 0 0 10px; font: 600 .78rem var(--lj-font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--lj-muted); }
-    #journey .lj-stage__name { max-width: 41vw; padding-bottom: .16em; font-size: min(8vw, 15vh, 9rem, 58vw / var(--lj-longest)); line-height: .9; }
-    #journey .lj-stage__desc { max-width: min(46ch, 40vw); }
-    @media (orientation: portrait) { #journey .lj-stage__name { max-width: none; font-size: min(3rem, 130vw / var(--lj-longest)); } #journey .lj-stage__desc { max-width: 46ch; } }
+    #journey:not(.lj-root--stacked) {      /* the still page of reduced motion has its words beside the pictures: it keeps the engine's sizes */
+      /* the table: its words lie on it with nothing behind. Canvas: its own colour. Text and muted: what reads on it, dark on a light table */
+      :is(.lj-stage, .at-stage .lj-copylayer) { --lj-canvas: #5b3a22; --lj-text: #fff8ef; --lj-muted: #e3cfb4; color: var(--lj-text); }
+      .at-stage .lj-copylayer::before { content: none; }
+      :is(.lj-copy, .lj-hint, .lj-stage__panel) { text-shadow: 0 0 12px var(--lj-canvas), 0 4px 30px var(--lj-canvas); }
+      h1.lj-copy__title { font-size: clamp(3.25rem, 8vw, 7rem); }
+      /* the name of each item, big: no box, no numbers, no arrows. The scroll moves the items */
+      .lj-stage__controls { display: none; }
+      .lj-stage__panel { left: 5vw; right: 5vw; bottom: 6vh; width: auto; padding: 0; border: 0; background: none; }
+      .lj-stage__title { margin: 0 0 10px; font: 600 .78rem var(--lj-font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--lj-muted); }
+      .lj-stage__name { max-width: 41vw; padding-bottom: .16em; font-size: min(8vw, 15vh, 9rem, 58vw / var(--lj-longest)); line-height: .9; }
+      .lj-stage__desc { max-width: min(46ch, 40vw); }
+      @media (orientation: portrait) { .lj-stage__name { max-width: none; font-size: min(3rem, 130vw / var(--lj-longest)); } .lj-stage__desc { max-width: 46ch; } }
+    }
   </style>
 </head>
 <body>

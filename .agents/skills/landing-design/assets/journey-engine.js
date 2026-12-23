@@ -122,6 +122,8 @@
      --lj-canvas  --lj-surface  --lj-text  --lj-muted  --lj-accent  --lj-on-accent
      --lj-border  --lj-radius   --lj-font-display  --lj-font-body
    Set by the engine on .lj-stage__name: --lj-longest, the letters of the longest word of all the names, to size them with.
+   Set by the engine on .lj-viewport: the class at-stage, while the scene before the stage is on. Its words already lie on the
+   stage: give .lj-stage and .at-stage .lj-copylayer the same colours.
    The styles live in `@layer lj`, so any unlayered page rule wins.
 
    PAGE REQUIREMENTS
@@ -475,6 +477,7 @@
           : (((y - cur.start) / (cur.end - cur.start)) > 0.5 ? cur.si + 1 : cur.si), 0, N - 1);
         if (near !== activeIndex) {
           activeIndex = near;
+          viewport.classList.toggle('at-stage', !!STAGE && near === N - 1);
           dots.forEach((d, k) => { if (!d) return; d.classList.toggle('is-active', k === near); if (k === near) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current'); });
           const acc = SECTIONS[near].accent;
           if (acc) container.style.setProperty('--lj-accent', acc); else container.style.removeProperty('--lj-accent');

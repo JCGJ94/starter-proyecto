@@ -111,12 +111,14 @@ Every photo and every generated picture goes into the asset manifest, and the pa
 | `back` | the back wall: floor on the left, up and over the ceiling (more points if it slopes), floor on the right |
 | `things` | from the farthest to the nearest. `at`: a box with some room around, or an outline where it crosses another thing. A row of chairs or tables along a wall is one thing |
 | `touch` | where it touches the floor, a wall or the ceiling: one point if it faces you; two or more along its base if it goes away from you |
-| `z` | instead of `touch`, for what hangs from a point that is not seen: 1 is the door, and what stands under it has the same |
+| `z` | instead of `touch`, for what hangs from a point that is not seen: (height of the photo − y of `vp`) / (y of the floor right under it − y of `vp`) |
+| `thread` | the cable of a lamp: a line along it |
+| `whole` | only if a thing comes out with holes: the exact outline of what has the colour of what is behind it |
 | `top`, `foot` | the corners of the table top (far left, far right, near right, near left), and the height at which its near legs touch the floor |
 | `legs` | a box exactly round each leg of the table, the ones at the back too; an outline if it slants. A cloth, or a single foot: leave it out |
 | `door` | the opening in the street photo, exact |
 
-Then `look.mjs measures walk.json measures.jpg`: every line must lie on what it names. The blue lines must follow the edges between walls, floor and ceiling. Correct until they do; the rest depends on it.
+Then `look.mjs measures walk.json measures.jpg`: every line must lie on what it names. The blue lines follow the edges between walls, floor and ceiling; the green ones run along the joints of the floor and never cross them. Correct until they do; the rest depends on it.
 
 ### 4. Build the walk
 
@@ -124,7 +126,7 @@ Then `look.mjs measures walk.json measures.jpg`: every line must lie on what it 
 node scripts/photo-journey/walk.mjs walk.json && node scripts/photo-journey/look.mjs walk walk.json
 ```
 
-A normal room gives a focal length between 20 and 60 mm and a table with its real proportions. Look at `look-walk.jpg`, frame by frame, and at `look-walk-cut.jpg`, all that was cut out on a loud colour: a broken chair shows there first (scraps of wall or floor round a thing do no harm: they lie on that same wall or floor). Fix the JSON with the table of symptoms. Never retouch by hand what the scripts write.
+A normal room gives a focal length between 20 and 60 mm and a table with its real proportions. Look at `look-walk.jpg` and `look-walk-phone.jpg`, frame by frame, and at `look-walk-cut.jpg`, all that was cut out on a loud colour: a broken chair shows there first (scraps of wall or floor round a thing do no harm: they lie on that same wall or floor). Fix the JSON with the table of symptoms. Never retouch by hand what the scripts write.
 
 ### 5. Build the items
 
@@ -140,7 +142,7 @@ Write `items.json` (the header of `items.mjs` has every field), check it with `l
 node scripts/photo-journey/items.mjs items.json && node scripts/photo-journey/look.mjs items items.json
 ```
 
-With more than four or five items, finish one of each kind first (loose pieces, a pile, a stew), show it, and then do the rest. A plate that is not an ellipse gets its outline. Pieces that touch are told apart where they narrow. Look at `look-items.jpg` and `look-items-cut.jpg`: as many pieces as in the photo, and nothing but food. Sauces are never dropped: `ladle` (a stew), `spoon` (spread under the food), `lines` (poured on top).
+With more than four or five items, finish one of each kind first (loose pieces, a pile, a stew), show it, and then do the rest. A plate that is not an ellipse gets its outline. Pieces that touch are told apart where they narrow; a pile (chickpeas, rice) falls in handfuls, and that is right. Look at `look-items.jpg` and `look-items-cut.jpg`: as many pieces as in the photo, and nothing but food. Sauces are never dropped: `ladle` (a stew), `spoon` (spread under the food), `lines` (poured on top).
 
 ### 6. The page
 
@@ -160,11 +162,11 @@ useEffect(() => {
 return <section ref={ref} id="journey"><div data-lj-fallback>{/* the stills and the texts: crawlers, no JavaScript */}</div></section>;
 ```
 
-Change the tokens, the texts and the order of the items. Keep the numbers: they are the ones that felt right on a laptop and on a phone. Real content only.
+Change the tokens (two groups: the walk, always dark, because its canvas is the veil over the photos; and the table, dark or light as it is), the texts and the order of the items. Keep the numbers: they are the ones that felt right on a laptop and on a phone. Real content only.
 
 ### 7. Check
 
-- `node scripts/journey-qa.mjs <url> --cta <selector> --only desktop,mobile,820x1180,844x390`, and look at its pictures one by one (`journey-qa-out/report.html`): every text can be read, no name lies over its item, the walk never jumps. The jumps it reports where an item arrives are right. A machine without a graphics card shows the photos, not the walk: add `--gl software` (about 5 minutes).
+- `node scripts/journey-qa.mjs <url> --cta <selector> --only desktop,mobile,820x1180,844x390`, and look at its pictures one by one (`journey-qa-out/report.html`): every text can be read, on the still page too, no name lies over its item, the walk never jumps. A jump that it reports with the name of an item is that item arriving: it is right. A machine without a graphics card shows the photos, not the walk: add `--gl software` (about 5 minutes).
 - By hand: a scroll that stops between two items lands on the next one.
 - Without WebGL and with `Save-Data`: photos instead of the walk. With reduced motion: a still page with every item. The template already does all three.
 - Smoothness and Safari need a real phone. Say so if it was not tried.
@@ -174,7 +176,7 @@ Change the tokens, the texts and the order of the items. Keep the numbers: they 
 | What is seen | Cause | Fix |
 |---|---|---|
 | `another view: ask for it again` | the model made a new picture | repeat the order; make the list of what stays longer |
-| A thing or a piece has holes or loses a part | it has the colour of what is behind it | the exact outline of that part in `whole` |
+| A thing of the walk has holes or loses a part | it has the colour of what is behind it | the exact outline of that part in `whole` |
 | `something else went away` | no outline holds it: a cable, a plant, a wide `at` that is not wide enough | widen the nearest outline or add a thing. A strip of the floor can stay |
 | On a phone the house is not seen at the start | the door is wider than what a phone shows (the script says so) | a street photo from farther away |
 | A piece of the table floats next to a chair | two outlines cross (the script says which) | an outline along the edge of the nearer one, instead of a box |
@@ -182,8 +184,8 @@ Change the tokens, the texts and the order of the items. Keep the numbers: they 
 | The walls bend or the floor does not meet them | `vp` or `back` are off | check them with `look.mjs measures` |
 | `the table does not fit` | corners, `foot`, or `table.jpg` not cropped to the real table | measure closer; crop the photo |
 | The first view is not the photo | `door` or the `vp` of the street are off | measure closer |
-| Two pieces fall as one, or one falls broken | they touch, or it has a neck | the outline of each in `split` |
-| A piece drags sauce or plate with it, or there are more pieces than there should be | the model drew again what lies round it | the outline of every piece in `pieces` |
+| Two pieces fall as one, or one falls broken | they touch, or it has a neck | the exact outline of each in `split`: what is left out becomes a piece |
+| Pieces with holes or in rings, or that drag sauce or plate with them; more pieces than in the photo | the model drew again what lies round them, or they have its colour | the outline of every piece in `pieces` |
 
 ## Without an image model
 

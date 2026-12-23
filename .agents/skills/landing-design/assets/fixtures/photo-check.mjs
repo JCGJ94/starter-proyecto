@@ -129,6 +129,8 @@ async function open(options, before) {
 async function whole(tag, options) {
   const p = await open(options, card); check(`[${tag}] the walk is drawn`, await p.drawn());
   const [asked, used] = await p.page.evaluate(() => [document.documentElement, document.getElementById('journey')].map((e) => getComputedStyle(e).getPropertyValue('--lj-canvas').trim())); check(`[${tag}] the journey has the colours of the page`, asked === used, `${used}, and the page asks for ${asked}`);
+  await p.to(-0.6); await p.page.waitForFunction(() => !document.querySelector('.lj-copy:last-child').inert); const [page, table, words] = await p.page.evaluate(() => [':root', '.lj-stage', '.lj-copy:last-child'].map((s) => getComputedStyle(document.querySelector(s)).getPropertyValue('--lj-canvas').trim()));
+  check(`[${tag}] the words on the table have its colours, not those of the walk`, words === table && table !== page, `${words}, the table ${table}, the walk ${page}`);
   await p.to(-0.4); await p.page.waitForTimeout(600); await p.to(0);
   check(`[${tag}] the first item assembles when it lands`, await p.state(0, 'playing') && await p.state(0, 'done'));
   const name = await p.page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.lj-stage__name')); return { right: r.getBoundingClientRect().right, item: document.querySelector('.lj-stage__area').getBoundingClientRect().left }; }), room = options.hasTouch ? options.viewport.width : name.item;
@@ -153,14 +155,16 @@ async function noScript() {
 }
 async function calm() {
   const p = await open({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' }); await p.page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await p.page.waitForTimeout(500);
-  const s = await p.page.evaluate(() => ({ stacked: document.getElementById('journey').classList.contains('lj-root--stacked'), items: document.querySelectorAll('.lj-stage__item').length, buttons: document.querySelector('.lj-stage__controls').offsetHeight > 0 }));
-  check('[reduced motion] a page of photos, with every item at hand', s.stacked && s.items === 3 && s.buttons, JSON.stringify(s)); check('[reduced motion] neither the walk nor the pieces are fetched', !p.asked.some((u) => /room|cut|board|pieces|sauce|empty/.test(u))); await p.close();
+  const s = await p.page.evaluate(() => ({ stacked: document.getElementById('journey').classList.contains('lj-root--stacked'), items: document.querySelectorAll('.lj-stage__item').length, buttons: document.querySelector('.lj-stage__controls').offsetHeight > 0,
+    colours: ['.lj-stage', ':root'].map((q) => getComputedStyle(document.querySelector(q)).getPropertyValue('--lj-canvas').trim()), room: innerWidth - document.querySelector('.lj-stage__name').getBoundingClientRect().left - document.querySelector('.lj-stage__name').scrollWidth }));
+  check('[reduced motion] its words are read: they lie on the page, not on the table, and none is cut', s.colours[0] === s.colours[1] && s.room >= 0, `${s.colours.join(' on ')}, ${Math.round(s.room)} px to spare`);
+  check('[reduced motion] a page of photos, with every item at hand', s.stacked && s.items === 3 && s.buttons); check('[reduced motion] neither the walk nor the pieces are fetched', !p.asked.some((u) => /room|cut|board|pieces|sauce|empty/.test(u))); await p.close();
 }
 const looks = Promise.all([run('look.mjs', 'walk', path.join(out, 'walk.json')), run('look.mjs', 'items', path.join(out, 'items.json'))]);
 try {
   await Promise.all([whole('desktop', { viewport: { width: 1280, height: 720 } }), whole('phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), noWebGL(), noScript(), calm()]);
   for (const r of await looks) for (const line of r.text.split('\n').filter((l) => /^[✓✗]/.test(l))) check(line.slice(2), line[0] === '✓');
-  check('the sheets to look at stay out of what is published', ['walk', 'items'].every((f) => fs.existsSync(path.join(out, `look-${f}.jpg`)) && !fs.readdirSync(path.join(out, f)).some((n) => /^look/.test(n))));
+  check('the sheets to look at stay out of what is published', ['walk', 'walk-phone', 'items'].every((f) => fs.existsSync(path.join(out, `look-${f}.jpg`))) && !['walk', 'items'].some((f) => fs.readdirSync(path.join(out, f)).some((n) => /^look/.test(n))));
 } catch (e) { check('run', false, e.message); }
 await browser.close(); server.close();
 console.log(`\n${results.filter(Boolean).length}/${results.length} checks passed\nsheets: ${path.join(out, 'look-walk.jpg')} and ${path.join(out, 'look-items.jpg')}`);
