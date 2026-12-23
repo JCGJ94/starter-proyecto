@@ -43,8 +43,8 @@ Do not use the depth render to join several keyframes: it warps edges and pixela
    - Keep the last descent (to a table, to the product) short, and bring its heading with it, or that scroll feels empty.
    - Then run `scripts/journey-qa.mjs`.
 5. **Dishes on the table (optional).** `stage.track` brings the dishes one by one over the last frame, which stays still.
-   - `track.rest` (about 0.55) holds each dish still and centred for that share of its scroll. The picture is the same going up as going down.
-   - `track.snap: true` glides to the nearest dish when the scroll stops between two. Let a query parameter turn it off for screen recordings.
+   - `track.rest` (about 0.55) holds each dish still and centred for that share of its scroll. The picture is the same going up as going down; only a dish that assembles itself (`moment: 'parts'`) is already finished on the way back.
+   - `track.snap: true` glides on to the dish it was going to when the scroll stops between two. Let a query parameter turn it off for screen recordings.
    - Give each item its own `enter`.
    - Cut dishes on a plain background with `cutout-flat.py`, so all plates come out the same size. Bake their shadow with `python3 plate-shadow.py cut.png platos/id.webp 1024`. Track items get no CSS filter: iOS Safari can paint an item with an animated `filter` as a white box.
    - `journey-qa.mjs` reports each dish change as a "jump", because there is no motion on either side of it. That is by design. Check by eye that the dish arrives smoothly.

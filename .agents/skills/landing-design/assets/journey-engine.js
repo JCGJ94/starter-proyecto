@@ -92,11 +92,12 @@
                                              // 'settle' (default 'glide'); give each item its own.
                                              // Items get no CSS filter in track mode: bake the shadow
                                              // into the image (scripts/depth-dolly/plate-shadow.py)
-                                             // moment: what happens while it rests (scrubbed): 'sheen'
+                                             // moment: what happens while it rests, scrubbed: 'sheen'
                                              // (a light sweep), 'steam' (soft puffs), 'bounce' (lands
-                                             // with a hop), 'tilt', 'turn', or 'parts' with parts: [url]
+                                             // with a hop), 'tilt', 'turn'. Or 'parts' with parts: [url]
                                              // (layers, same square canvas as image, dropped one by one
-                                             // onto it: image is then the dish without those parts)
+                                             // onto it when it lands, by themselves: going back up it is
+                                             // already finished. image is the dish without those parts)
                                              // assemble: () => assembly, instead of parts: it draws the item
                                              // piece by piece until it is its image (photo-assembly.js)
          track: {                            // optional: items advance with the scroll (no clicks needed)
@@ -121,6 +122,8 @@
    THEME (CSS custom properties; set them on :root or on the container)
      --lj-canvas  --lj-surface  --lj-text  --lj-muted  --lj-accent  --lj-on-accent
      --lj-border  --lj-radius   --lj-font-display  --lj-font-body
+   All but --lj-border have a default, which never wins over the page. Without --lj-border the engine's lines are a faint
+   --lj-text; a rule of the page that reads it must set it.
    Set by the engine on .lj-stage__name: --lj-longest, the letters of the longest word of all the names, to size them with.
    Set by the engine on .lj-viewport: the class at-stage, while the scene before the stage is on. Its words already lie on the
    stage: give .lj-stage and .at-stage .lj-copylayer the same colours.
@@ -167,7 +170,7 @@
     const FOCUS = config.focus || { x: 50, y: 42 };
     const FOCUS_M = config.focusMobile || { x: 50, y: 46 };
     const STAGE = config.stage && config.stage.still ? config.stage : null;
-    const TRACK = STAGE && STAGE.track && (STAGE.items || []).length > 1 ? STAGE.track : null;
+    const TRACK = STAGE && STAGE.track && (STAGE.items || []).length ? STAGE.track : null;
     const TRACK_PER = TRACK ? (TRACK.per || 0.8) : 0;
     const STAGE_FADE = STAGE ? (STAGE.fade ?? 0.3) : 0;
 
@@ -297,8 +300,9 @@
         const img = el('img', 'lj-scene__still'); img.alt = ''; img.decoding = 'async';
         const poster = (isMobile() && s.stillM) ? s.stillM : s.still;
         const set = (isMobile() && s.setM) ? s.setM : s.set;
-        if (set) { img.srcset = set; img.sizes = '100vw'; }
-        if (poster) img.src = poster;
+        const keep = !CHAIN || WALK || s === SEGMENTS[0];     // chain: only the first poster, until frame 0 is drawn
+        if (set && keep) { img.srcset = set; img.sizes = '100vw'; }
+        if (poster && keep) img.src = poster;
         scene.appendChild(img); stageEl.appendChild(scene);
         Object.assign(s, { el: scene, img, video: null, url: null, hasClip: false, loading: false,
           ready: false, cur: 0, target: 0, visible: false });
@@ -712,7 +716,7 @@
 
       // Switching reduced motion on at runtime: remount in stacked mode.
       const onReduce = () => {
-        if (!mqReduce.matches || (config.mode && config.mode !== 'auto')) return;
+        if (!mqReduce.matches || config.mode === 'video') return;
         api.destroy();
         const next = mountJourney(container, Object.assign({}, config, { mode: 'stacked' }));
         Object.keys(handlers).forEach((name) => handlers[name].forEach((fn) => next.on(name, fn)));
@@ -812,10 +816,14 @@
       });
       // Track mode: each item's moment layer moves with it (parts, sheen, steam). No CSS filters:
       // iOS Safari can paint a transformed, filtered layer as a blank box.
+      const assembly = (it) => {
+        if (!it.assemble || MODE === 'stills') return it.parts ? dropParts(it.parts) : null;
+        try { return it.assemble(); } catch (e) { console.error('[journey] ' + it.id + ' cannot be assembled, so it arrives finished:', e); return null; }
+      };
       const fxEls = items.map((it) => {
         if (!track || !(it.moment || it.assemble || (it.parts && it.parts.length))) return null;
         const fx = el('div', 'lj-stage__fx'); fx.setAttribute('aria-hidden', 'true');
-        fx.assembly = it.assemble && MODE !== 'stills' ? it.assemble() : it.parts ? dropParts(it.parts) : null;
+        fx.assembly = assembly(it);
         if (fx.assembly) { fx.appendChild(fx.assembly.el); fx.g = 1; }
         if (it.moment === 'sheen') {
           fx.sheen = el('div', 'lj-stage__sheen');
@@ -1089,7 +1097,7 @@
           if (on) { box.removeAttribute('aria-hidden'); preload(); layoutArea(); } else box.setAttribute('aria-hidden', 'true');
         },
         get active() { return active; },
-        destroy() {},
+        destroy() { fxEls.forEach((fx) => { if (fx && fx.assembly) fx.assembly.free(); }); },
       };
     }
 
@@ -1214,14 +1222,16 @@
   .lj-stack__stage .lj-stage__panel{display:block;}
   .lj-stack__scene,.lj-stack__stage .lj-stage{grid-template-columns:1fr;}
 }
-@media (prefers-reduced-motion:reduce){.lj-btn,.lj-stage__item{transition:none;}}
+@media (prefers-reduced-motion:reduce){.lj-hint i::after,.lj-stage__steam span{animation:none;}.lj-btn,.lj-stage__item{transition:none;}}
 `;
     const style = document.createElement('style');
     style.id = 'lj-css';
-    // what a page that sets no token gets: an initial value never wins over the page, wherever it sets its own
-    const theme = Object.entries({ canvas: '#f5f0e6', surface: '#ebe3d3', text: '#1f1a14', muted: '#6b6254', accent: '#c2410c', 'on-accent': '#ffffff', radius: '6px',
-      'font-display': 'Georgia,"Times New Roman",serif', 'font-body': 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif' })
-      .map(([name, value]) => `@property --lj-${name}{syntax:"*";inherits:true;initial-value:${value}}`).join('\n');
+    const defaults = Object.entries({ canvas: '#f5f0e6', surface: '#ebe3d3', text: '#1f1a14', muted: '#6b6254', accent: '#c2410c', 'on-accent': '#ffffff', radius: '6px',
+      'font-display': 'Georgia,"Times New Roman",serif', 'font-body': 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif' });
+    // what a page that sets no token gets: an initial value never wins over the page, wherever it sets its own. A browser older than
+    // @property (Firefox 127, Safari 16.3) gets a rule instead, which does win over a page that sets them in another @layer
+    const theme = root.CSSPropertyRule ? defaults.map(([name, value]) => `@property --lj-${name}{syntax:"*";inherits:true;initial-value:${value}}`).join('\n')
+      : `@layer lj{:root{${defaults.map(([name, value]) => `--lj-${name}:${value}`).join(';')}}}`;
     style.textContent = theme + '\n@layer lj {\n' + css + '\n}';
     document.head.appendChild(style);
   }
