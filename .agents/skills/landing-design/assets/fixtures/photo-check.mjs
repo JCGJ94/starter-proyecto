@@ -149,7 +149,8 @@ async function whole(tag, options) {
   check(`[${tag}] the first item assembles when it lands`, await p.state(0, 'playing') && await p.state(0, 'done'));
   const name = await p.page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.lj-stage__name')); return { right: r.getBoundingClientRect().right, item: document.querySelector('.lj-stage__area').getBoundingClientRect().left }; }), room = options.hasTouch ? options.viewport.width : name.item;
   check(`[${tag}] a long name stays clear of the item`, name.right <= room, `it ends at ${Math.round(name.right)} of ${Math.round(room)}`);
-  // the scroll stops on the way to the second one
+  // two fingers on the same spot, which leave one after the other; then the scroll stops on the way to the second one
+  if (options.hasTouch) { const cdp = await p.page.context().newCDPSession(p.page), one = { x: 180, y: 250, id: 1 }, two = { x: 210, y: 262, id: 2 }; for (const [type, touchPoints] of [['touchStart', [one]], ['touchStart', [one, two]], ['touchEnd', [two]], ['touchEnd', []]]) await cdp.send('Input.dispatchTouchEvent', { type, touchPoints }); }
   await p.to(0.5); await p.state(1, 'done'); await p.page.waitForTimeout(900);
   const at = await p.page.evaluate(() => { const c = document.getElementById('journey'), end = parseFloat(c.querySelector('.lj-spacer').style.height); return { name: document.querySelector('.lj-stage__name').textContent, k: 2 - ((c.getBoundingClientRect().top + end) / innerHeight - 0.6) / 0.9 }; });
   check(`[${tag}] a scroll that stops half way lands on the next item`, at.name === 'Squash stew' && near(at.k, 1, 0.02), `${at.name}, at ${at.k.toFixed(2)}`);
