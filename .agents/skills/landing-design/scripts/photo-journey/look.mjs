@@ -1,6 +1,7 @@
 // Seeing what the other scripts need and what they made (references/photo-journey.md). walk and items need playwright.
 //   node look.mjs grid <picture> <out.jpg> [wide] [x0 y0 x1 y1]   the picture with a ruler over it, or one part of it closer. In the
-//                                        units of items.json (1024 wide) if it is square, and if not in those of walk.json (1536)
+//                                        units of items.json (1024 wide) if it is square, and if not in those of walk.json: a square
+//                                        photo of a place needs 1536 as [wide]
 //   node look.mjs measures <walk.json | items.json> <out.jpg>     the measures drawn over the photos: every line must lie on what it says;
 //                                        the green ones run along the joints of the floor, never across them
 //   node look.mjs walk <walk.json>       look-walk.jpg and look-walk-phone.jpg: the walk from the first view to the last;
@@ -24,7 +25,7 @@ if (what === 'grid') {
   const [w, h] = await sizeOf(target), wide = own ? n[0] : Math.abs(w / h - 1) > 0.02 ? 1536 : 1024, H = Math.round(wide * h / w), [x0, y0, x1, y1] = n.length > 3 ? n.slice(own) : [0, 0, wide, H], k = 1500 / Math.max(x1 - x0, y1 - y0), gap = [5, 10, 20, 50, 100].find((g) => (x1 - x0) / g <= 32), W = Math.round((x1 - x0) * k), T = Math.round((y1 - y0) * k), s = w / wide, marks = [];
   for (let x = Math.ceil(x0 / gap) * gap; x < x1; x += gap) marks.push(`<path d="M${(x - x0) * k} 0V${T}" stroke="#0ff" stroke-opacity=".45"/>`, number(x, (x - x0) * k + 4, 4, 11, '#ff0')); for (let y = Math.ceil(y0 / gap) * gap; y < y1; y += gap) marks.push(`<path d="M0 ${(y - y0) * k}H${W}" stroke="#0ff" stroke-opacity=".45"/>`, number(y, 4, (y - y0) * k + 4, 11, '#ff0'));
   const part = await sharp(target).rotate().extract({ left: Math.round(x0 * s), top: Math.round(y0 * s), width: Math.min(w - Math.round(x0 * s), Math.round((x1 - x0) * s)), height: Math.min(h - Math.round(y0 * s), Math.round((y1 - y0) * s)) }).resize(W, T, { fit: 'fill' }).flatten({ background: '#c4c4c4' }).toBuffer();
-  await sharp(part).composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${T}">${marks.join('')}</svg>`) }]).jpeg({ quality: 85 }).toFile(out); console.log(`${out}: a line every ${gap}, of a picture ${wide} wide`); process.exit(0);
+  await sharp(part).composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${T}">${marks.join('')}</svg>`) }]).jpeg({ quality: 85 }).toFile(out); console.log(`${out}: a line every ${gap}, for ${{ 1024: 'items.json, ', 1536: 'walk.json, ' }[wide] ?? ''}${wide} wide`); process.exit(0);
 }
 
 if (what === 'measures') {

@@ -295,17 +295,21 @@
       const posFor = () => (isMobile() ? FOCUS_M : FOCUS);
       const objPos = () => posFor().x + '% ' + posFor().y + '%';
 
+      function poster(s) {
+        const src = (isMobile() && s.stillM) ? s.stillM : s.still;
+        const set = (isMobile() && s.setM) ? s.setM : s.set;
+        if (set) { s.img.srcset = set; s.img.sizes = '100vw'; }
+        if (src) s.img.src = src;
+        s.poster = true;
+      }
       SEGMENTS.forEach((s) => {
         const scene = el('div', 'lj-scene');
         const img = el('img', 'lj-scene__still'); img.alt = ''; img.decoding = 'async';
-        const poster = (isMobile() && s.stillM) ? s.stillM : s.still;
-        const set = (isMobile() && s.setM) ? s.setM : s.set;
-        const keep = !CHAIN || WALK || s === SEGMENTS[0];     // chain: only the first poster, until frame 0 is drawn
-        if (set && keep) { img.srcset = set; img.sizes = '100vw'; }
-        if (poster && keep) img.src = poster;
         scene.appendChild(img); stageEl.appendChild(scene);
         Object.assign(s, { el: scene, img, video: null, url: null, hasClip: false, loading: false,
           ready: false, cur: 0, target: 0, visible: false });
+        // a chain only needs the first poster; the others wait for a visitor who gets there before it is drawn
+        if (!CHAIN || WALK || s === SEGMENTS[0]) poster(s);
       });
 
       const walkApi = WALK ? WALK(stageEl, {
@@ -438,6 +442,7 @@
           if (i === NSEG - 1 && y > s.end) outside = 0;
           const op = smooth(1 - outside / fade);
           s.el.style.opacity = op; s.visible = op > 0.001;
+          if (s.visible && !s.poster) poster(s);
           s.el.style.zIndex = (i === ci) ? '20' : String(10 + Math.round(op * 5));
           if (!s.hasClip || !s.ready) {
             const sc = 1 + local * 0.05;   // subtle; Ken Burns is not a default
@@ -818,7 +823,7 @@
       // iOS Safari can paint a transformed, filtered layer as a blank box.
       const assembly = (it) => {
         if (!it.assemble || MODE === 'stills') return it.parts ? dropParts(it.parts) : null;
-        try { return it.assemble(); } catch (e) { console.error('[journey] ' + it.id + ' cannot be assembled, so it arrives finished:', e); return null; }
+        try { return it.assemble(); } catch (e) { console.error('[journey] ' + it.id + ' cannot be assembled: only its image is shown.', e); return null; }
       };
       const fxEls = items.map((it) => {
         if (!track || !(it.moment || it.assemble || (it.parts && it.parts.length))) return null;
@@ -992,7 +997,7 @@
           const sw = x ? strip.naturalWidth * (cover.dh / strip.naturalHeight) : cover.dw;
           Object.assign(strip.style, { left: cover.ox + 'px', top: cover.oy + 'px', width: sw + 'px', height: sh + 'px' });
           const room = x ? (sw + cover.ox - W) : (sh + cover.oy - H);
-          pan = Math.max(0, room) / (n - 1);
+          pan = Math.max(0, room) / Math.max(1, n - 1);
           img.style.opacity = '0';
         } else {
           // no strip: items glide over a fixed table, one in view at rest: the previous one has just left the screen, and the

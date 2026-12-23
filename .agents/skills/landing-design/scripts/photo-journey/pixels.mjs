@@ -13,19 +13,21 @@ export const image = ({ d, W, H }) => sharp(d, { raw: { width: W, height: H, cha
 /** A walk.json or an items.json, read. A slip in it stops the script here: it would be noticed much later, if at all. */
 export function written(file) {
   const spec = JSON.parse(fs.readFileSync(file, 'utf8')), stop = (m) => { console.error(`✗ ${path.basename(file)}: ${m}`); process.exit(1); };
-  const fields = (where, o, needs, may = []) => { const all = [...needs, ...may], none = needs.find((n) => o[n] == null), odd = Object.keys(o).find((n) => !all.includes(n)); if (none) stop(`${where}: "${none}" is missing`); if (odd) stop(`${where}: nothing reads "${odd}". It takes ${all.join(', ')}`); };
+  const leaves = (v) => (typeof v === 'object' && v ? Object.values(v).flatMap(leaves) : [v]), measures = ['vp', 'back', 'door', 'top', 'foot', 'legs', 'at', 'thread', 'whole', 'touch', 'z', 'step', 'plate', 'beside', 'split', 'pieces', 'lines', 'seconds'];
+  const fields = (where, o, needs, may = []) => { const all = [...needs, ...may], names = Object.keys(o), none = needs.find((n) => o[n] == null), odd = names.find((n) => !all.includes(n)), text = names.find((n) => measures.includes(n) && !leaves(o[n]).every(Number.isFinite));
+    if (none) stop(`${where}: "${none}" is missing`); if (odd) stop(`${where}: nothing reads "${odd}". It takes ${all.join(', ')}`); if (text) stop(`${where}: "${text}" must be made of numbers`); };
   if (spec.items) {
     fields('the file', spec, ['to', 'items']);
     for (const t of spec.items) {
-      fields(t.id ?? 'an item', t, ['id', 'steps'], ['plate', 'beside', 'split', 'whole', 'pieces', 'sauce', 'lines', 'seconds']); const [x, y, rx, ry] = t.plate ?? [];
-      if (!/^[\w-]+$/.test(t.id) || spec.items.some((o) => o !== t && o.id === t.id)) stop(`"${t.id}" names its files: letters, numbers, - and _, and no two alike`);
+      fields(t.id ?? 'an item', t, ['id', 'steps'], ['plate', 'beside', 'split', 'whole', 'pieces', 'sauce', 'lines', 'seconds']); const [x, y, rx, ry] = t.plate ?? [], round = typeof x === 'number';
+      if (!/^[\w-]+$/.test(t.id) || spec.items.some((o) => o !== t && o.id === t.id)) stop(`"${t.id}" names its files: only a to z, numbers, - and _, and no two alike`);
       if (t.sauce && !['ladle', 'spoon'].includes(t.sauce)) stop(`${t.id}: a sauce is "ladle" or "spoon", not "${t.sauce}"`);
-      if (t.plate && (ry ? [x - rx, y - ry, x + rx, y + ry] : t.plate.flat()).some((v) => v < -40 || v > 1064)) stop(`${t.id}: the plate goes out of the picture. Measure it as if the photo were 1024 wide`);
+      if (t.plate && (round ? [x - rx, y - ry, x + rx, y + ry] : t.plate.flat()).some((v) => v < -40 || v > 1064)) stop(`${t.id}: the plate goes out of the picture. Measure it as if the photo were 1024 wide`);
     }
     return spec;
   }
   const { inside, street } = spec; fields('the file', spec, ['to', 'inside'], ['street', 'keys']); fields('inside', inside, ['steps', 'vp', 'back', 'table'], ['things']); fields('table', inside.table, ['top', 'foot', 'picture'], ['legs', 'at', 'step']); if (street) fields('street', street, ['steps', 'vp', 'door'], ['things']);
-  for (const t of [...inside.things ?? [], ...street?.things ?? []]) { fields(t.name ?? 'a thing', t, ['name'], ['at', 'thread', 'whole', 'touch', 'z', 'step']); if (!(t.at ?? t.whole)) stop(`${t.name}: "at" is missing`); if (!t.touch && !t.z) stop(`${t.name}: how far is it? "touch" is missing (or "z", for what hangs)`); }
+  for (const t of [...inside.things ?? [], ...street?.things ?? []]) { fields(t.name ?? 'a thing', t, ['name'], ['at', 'thread', 'whole', 'touch', 'z', 'step']); if (!(t.at ?? t.whole)) stop(`${t.name}: "at" is missing`); if (!t.touch?.length && !t.z) stop(`${t.name}: how far is it? "touch" is missing (or "z", for what hangs)`); }
   return spec;
 }
 
