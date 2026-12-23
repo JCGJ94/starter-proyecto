@@ -50,8 +50,9 @@ async function apart({ steps, things = [] }) {
     areas.forEach(({ t, m }, j) => { const both = new Map(); for (let i = 0; i < W * H; i++) if (m[i]) { if (owner[i] >= 0 && p.alpha[i] > 0.5) both.set(owner[i], (both.get(owner[i]) ?? 0) + 1); owner[i] = j; }
       if (!t.own) for (const [o, n] of both) if (n > 100 * k * k) console.log(`  ! ${areas[o].t.name} and ${t.name} cross: ${n} px go to ${t.name}. If some are not its own, draw its outline along its edge there`); });
     for (let i = 0; i < W * H; i++) if (owner[i] < 0) owner[i] = beside[i];
-    areas.forEach(({ t, n }, j) => { const alpha = new Float32Array(W * H); let x0 = W, y0 = H, x1 = 0, y1 = 0, seen = 0; for (let i = 0; i < W * H; i++) { if (owner[i] !== j || p.alpha[i] < 0.02) continue; const x = i % W, y = i / W | 0; alpha[i] = p.alpha[i]; seen += alpha[i]; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1); }
-      console.log(`  ${t.name}: ${Math.round(100 * seen / n)}% of its outline`); if (seen < 0.02 * n) stop(`${t.name}: ${steps[s]} and ${steps[s + 1]} look the same there. Is it still in the second one, or are its shapes wrong? If it has the colour of what is behind it, outline it in "whole"`); Object.assign(t, { alpha, color: p.color, box: [x0, y0, x1, y1] }); });
+    areas.forEach(({ t, m, n }, j) => { const alpha = new Float32Array(W * H), all = !t.at && grow(m, W, H, 2);      // with nothing but its exact outline, it is cut along it, whatever lies behind
+      let x0 = W, y0 = H, x1 = 0, y1 = 0, seen = 0; for (let i = 0; i < W * H; i++) { const gone = owner[i] === j ? p.alpha[i] : 0, a = all ? all[i] : gone; seen += gone; if (a < 0.02) continue; const x = i % W, y = i / W | 0; alpha[i] = a; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + 1); y1 = Math.max(y1, y + 1); }
+      console.log(`  ${t.name}: ${Math.round(100 * seen / n)}% of its outline`); if (seen < 0.02 * n) stop(`${t.name}: ${steps[s]} and ${steps[s + 1]} look the same there. Is it still in the second one, or are its shapes wrong? If it has the colour of what is behind it, outline it in "whole"`); Object.assign(t, { alpha, color: all ? now : p.color, box: [x0, y0, x1, y1] }); });
     now = p.below;
   }
   return { ...size, photo, empty: now, things };
@@ -88,8 +89,8 @@ const nearest = street ? 0.9 : 0.98 * Math.min(1, ...[[0, 0], [UNIT, 0], [0, roo
 atlas(room, 'cut'); save(room.empty, 'room', room.k); save(room.photo, `still-${street ? 2 : 1}`, room.k, 80);
 const top = room.things.at(-1), body = room.things.find((t) => t.top), others = room.things.filter((t) => t !== top && t !== body);
 lines.push(`layer('room', { goesOn: true }); room(${num([0, 0, UNIT, room.h])}, ${num(inside.back)}, ${num(nearest)}, ${num(BACK)});`, `layer('cut');`, ...sorted(others, depth), thing({ ...body, z: Zn }),
-  `piece(${num(top.part)}, ${[fl, fr, nr, nl].map((p) => num([...p, far(p)])).join(', ')});   // table top`,
-  `layer('board', { alpha: (v) => smooth((v.pitch - 0.1) / 0.3) });   // the same, sharp from above`,
+  `layer('cut', { alpha: (v) => 1 - smooth((v.pitch - 0.3) / 0.15) }); piece(${num(top.part)}, ${[fl, fr, nr, nl].map((p) => num([...p, far(p)])).join(', ')});   // table top`,
+  `layer('board', { alpha: (v) => smooth((v.pitch - 0.1) / 0.3) });   // the same, sharp from above: it takes its place`,
   `quad(${num([[X - half, Z + reach], [X + half, Z + reach], [X + half, Z - reach], [X - half, Z - reach]].map(([x, z]) => [x, TOP, z * F]))}, [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]);`);
 let open = { w: UNIT, h: room.h, vp: [VX, VY] }, start = 0;
 if (street) {

@@ -111,7 +111,7 @@ export function peel(a, b, { where = null, fine = null, whole = null, over = 26,
   const food = () => { const crust = grow(grow(Uint8Array.from(D, (v, i) => (v > over && A[i] > B[i] + 4 ? 1 : 0)), W, H, -3 * r), W, H, 3 * r); return Uint8Array.from(hue, (v, i) => ((v > over && D[i] > over) || crust[i] ? 1 : 0)); };
   for (const limit of [2 * over, over]) {     // the light of b may not be quite the same: it is measured where nothing changes
     for (let i = 0; i < n; i++) { let v = 0; for (let c = 0; c < 3; c++) v = Math.max(v, Math.abs(a.d[i * 4 + c] - b.d[i * 4 + c] - (shift ? shift[i * 3 + c] : 0))); diff[i] = v; }
-    D = soften(diff, W, H, r, 1); m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = whole?.[i] || (D[i] > limit && (!where || where[i])) ? 1 : 0;
+    D = soften(diff, W, H, r, 1); m = new Uint8Array(n); for (let i = 0; i < n; i++) m[i] = whole?.[i] || (D[i] > limit && (!where || !solid || where[i])) ? 1 : 0;
     if (solid) { const all = Uint8Array.from(D, (v, i) => (m[i] || (v > over && hue[i] > over && (!where || where[i])) ? 1 : 0)); for (const q of islands(all, W)) if (q.some((i) => m[i])) for (const i of q) m[i] = 1; }
     else if (limit === over) { light = shift; const plain = food(); for (let i = 0; i < n; i++) m[i] = whole?.[i] || plain[i]; }
     const near = grow(m, W, H, solid || limit === over ? 4 * r : 48 * r);

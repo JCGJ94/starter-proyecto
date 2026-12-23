@@ -121,7 +121,8 @@
    THEME (CSS custom properties; set them on :root or on the container)
      --lj-canvas  --lj-surface  --lj-text  --lj-muted  --lj-accent  --lj-on-accent
      --lj-border  --lj-radius   --lj-font-display  --lj-font-body
-   Defaults live in `@layer lj`, so any unlayered page rule wins.
+   Set by the engine on .lj-stage__name: --lj-longest, the letters of the longest word of all the names, to size them with.
+   The styles live in `@layer lj`, so any unlayered page rule wins.
 
    PAGE REQUIREMENTS
      - Serve over http(s); clips are fetched, so file:// does not work.
@@ -831,6 +832,7 @@
       if (STAGE.title) panel.appendChild(el('h' + HL, 'lj-stage__title', STAGE.title));
       const info = el('div', 'lj-stage__info'); info.setAttribute('aria-live', 'polite');
       const name = el('h' + Math.min(6, HL + 1), 'lj-stage__name');
+      name.style.setProperty('--lj-longest', Math.max(1, ...items.flatMap((it) => (it.name || '').split(/\s+/)).map((w) => w.length)));
       const desc = el('p', 'lj-stage__desc');
       const price = el('p', 'lj-stage__price');
       const itemCta = el('div', 'lj-cta');
@@ -1112,10 +1114,7 @@
   function injectCSS() {
     if (document.getElementById('lj-css')) return;
     const css = `
-.lj-root{--lj-canvas:#f5f0e6;--lj-surface:#ebe3d3;--lj-text:#1f1a14;--lj-muted:#6b6254;--lj-accent:#c2410c;
-  --lj-on-accent:#ffffff;--lj-border:color-mix(in srgb,var(--lj-text) 16%,transparent);--lj-radius:6px;
-  --lj-font-display:Georgia,"Times New Roman",serif;--lj-font-body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  position:relative;color:var(--lj-text);font-family:var(--lj-font-body);background:var(--lj-canvas);}
+.lj-root{--lj-line:var(--lj-border,color-mix(in srgb,var(--lj-text) 16%,transparent));position:relative;color:var(--lj-text);font-family:var(--lj-font-body);background:var(--lj-canvas);}
 .lj-viewport{position:sticky;top:0;height:100vh;overflow:hidden;z-index:1;}
 .lj-spacer{pointer-events:none;}
 .lj-atmos{position:absolute;inset:0;background:radial-gradient(70% 50% at 70% 15%,color-mix(in srgb,var(--lj-accent) 18%,transparent),transparent 70%);}
@@ -1138,11 +1137,11 @@
 .lj-copy__title{font-family:var(--lj-font-display);font-weight:600;font-size:clamp(2rem,4.4vw,3.6rem);line-height:1.02;margin:10px 0 0;letter-spacing:-.01em;color:var(--lj-text);}
 .lj-copy__body{margin:16px 0 0;font-size:clamp(1rem,1.25vw,1.15rem);line-height:1.55;color:var(--lj-text);max-width:42ch;}
 .lj-copy__tags{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0;padding:0;}
-.lj-copy__tags li{font-size:.82rem;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid var(--lj-border);background:color-mix(in srgb,var(--lj-canvas) 80%,transparent);}
+.lj-copy__tags li{font-size:.82rem;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid var(--lj-line);background:color-mix(in srgb,var(--lj-canvas) 80%,transparent);}
 .lj-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px;}
 .lj-btn{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-weight:600;font-size:.95rem;padding:0 22px;border-radius:var(--lj-radius);transition:transform .2s;}
 .lj-btn--primary{color:var(--lj-on-accent);background:var(--lj-accent);}
-.lj-btn--ghost{color:var(--lj-text);border:1.5px solid var(--lj-border);}
+.lj-btn--ghost{color:var(--lj-text);border:1.5px solid var(--lj-line);}
 .lj-btn:hover{transform:translateY(-2px);}
 .lj-btn:focus-visible,.lj-route__dot:focus-visible,.lj-stage__btn:focus-visible{outline:3px solid var(--lj-accent);outline-offset:3px;}
 .lj-progress{position:absolute;top:0;left:0;right:0;height:3px;z-index:40;background:color-mix(in srgb,var(--lj-accent) 14%,transparent);}
@@ -1155,7 +1154,7 @@
 .lj-route__label{position:absolute;right:30px;top:50%;transform:translateY(-50%);white-space:nowrap;font-size:.78rem;font-weight:600;color:var(--lj-text);opacity:0;transition:opacity .3s;}
 .lj-route__dot:hover .lj-route__label,.lj-route__dot:focus-visible .lj-route__label,.lj-route__dot.is-active .lj-route__label{opacity:1;}
 .lj-hint{position:absolute;left:50%;bottom:24px;z-index:40;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--lj-muted);}
-.lj-hint i{width:20px;height:32px;border-radius:11px;border:2px solid var(--lj-border);position:relative;}
+.lj-hint i{width:20px;height:32px;border-radius:11px;border:2px solid var(--lj-line);position:relative;}
 .lj-hint i::after{content:"";position:absolute;left:50%;top:6px;width:4px;height:7px;border-radius:2px;background:var(--lj-accent);transform:translateX(-50%);animation:lj-wheel 1.8s infinite;}
 @keyframes lj-wheel{0%{opacity:0;top:6px}40%{opacity:1}100%{opacity:0;top:16px}}
 .lj-stagelayer{position:absolute;inset:0;z-index:35;pointer-events:none;}
@@ -1179,13 +1178,13 @@
 .lj-stage__steam span:nth-child(1){left:6%;}.lj-stage__steam span:nth-child(2){left:34%;animation-delay:-1.05s;}.lj-stage__steam span:nth-child(3){left:58%;animation-delay:-2.1s;}.lj-stage__steam span:nth-child(4){left:22%;animation-delay:-3.15s;}
 @keyframes lj-steam{0%{transform:translateY(0) scale(.6);opacity:0;}25%{opacity:1;}100%{transform:translateY(-120%) scale(1.6);opacity:0;}}
 .lj-word{display:inline-block;will-change:transform,opacity;}
-.lj-stage__panel{position:absolute;left:clamp(20px,5vw,72px);bottom:clamp(24px,8vh,72px);width:min(40vw,420px);padding:22px 24px;border-radius:var(--lj-radius);background:color-mix(in srgb,var(--lj-canvas) 92%,transparent);border:1px solid var(--lj-border);}
+.lj-stage__panel{position:absolute;left:clamp(20px,5vw,72px);bottom:clamp(24px,8vh,72px);width:min(40vw,420px);padding:22px 24px;border-radius:var(--lj-radius);background:color-mix(in srgb,var(--lj-canvas) 92%,transparent);border:1px solid var(--lj-line);}
 .lj-stage__title{font-family:var(--lj-font-display);font-size:clamp(1.4rem,2.4vw,2rem);margin:0 0 12px;}
 .lj-stage__name{font-family:var(--lj-font-display);font-size:1.35rem;margin:0;}
 .lj-stage__desc{margin:8px 0 0;line-height:1.5;}
 .lj-stage__price{margin:10px 0 0;font-weight:700;color:var(--lj-accent);}
 .lj-stage__controls{display:flex;align-items:center;gap:14px;margin-top:18px;}
-.lj-stage__btn{min-width:44px;min-height:44px;border-radius:999px;border:1.5px solid var(--lj-border);background:var(--lj-canvas);color:var(--lj-text);font-size:1.1rem;cursor:pointer;}
+.lj-stage__btn{min-width:44px;min-height:44px;border-radius:999px;border:1.5px solid var(--lj-line);background:var(--lj-canvas);color:var(--lj-text);font-size:1.1rem;cursor:pointer;}
 .lj-stage__count{font-family:ui-monospace,Menlo,monospace;font-size:.8rem;color:var(--lj-muted);}
 /* stacked mode (reduced motion) */
 .lj-stack{display:flex;flex-direction:column;gap:clamp(48px,10vh,120px);padding:clamp(24px,6vh,72px) clamp(20px,5vw,72px);}
@@ -1216,7 +1215,11 @@
 `;
     const style = document.createElement('style');
     style.id = 'lj-css';
-    style.textContent = '@layer lj {\n' + css + '\n}';
+    // what a page that sets no token gets: an initial value never wins over the page, wherever it sets its own
+    const theme = Object.entries({ canvas: '#f5f0e6', surface: '#ebe3d3', text: '#1f1a14', muted: '#6b6254', accent: '#c2410c', 'on-accent': '#ffffff', radius: '6px',
+      'font-display': 'Georgia,"Times New Roman",serif', 'font-body': 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif' })
+      .map(([name, value]) => `@property --lj-${name}{syntax:"*";inherits:true;initial-value:${value}}`).join('\n');
+    style.textContent = theme + '\n@layer lj {\n' + css + '\n}';
     document.head.appendChild(style);
   }
 

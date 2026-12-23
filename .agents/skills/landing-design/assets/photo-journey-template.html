@@ -15,7 +15,8 @@
   <link rel="preload" as="image" href="fixtures/out/photo/walk/still-1-m.webp" media="(max-width: 860px)" />
   <style>
     :root {
-      /* over dark photos: canvas = their darkest large colour, text near white. Over light ones, the other way round. The veil behind the text is canvas */
+      /* the table decides: the names of the items lie on it with nothing behind. A dark table: text near white, and canvas the darkest
+         large colour of the photos. A light one: the other way round. Behind the other texts, canvas is the veil */
       --lj-canvas: #1d140d; --lj-surface: #3a2617; --lj-text: #fff8ef; --lj-muted: #e3cfb4; --lj-border: rgb(255 248 239 / .35);
       --lj-accent: #a9521a; --lj-on-accent: #fff8ef; --lj-radius: 6px;
       --lj-font-display: Georgia, "Times New Roman", serif; --lj-font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -25,21 +26,22 @@
     body { background: var(--lj-canvas); color: var(--lj-text); font-family: var(--lj-font-body); }
     .skip { position: absolute; left: 12px; top: -60px; z-index: 100; padding: 12px 16px; background: var(--lj-text); color: var(--lj-canvas); }
     .skip:focus { top: 12px; }
-    .site-header { position: fixed; inset: 0 0 auto; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px clamp(16px, 5vw, 72px); }
+    .site-header { position: fixed; inset: 0 0 auto; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px clamp(16px, 5vw, 72px) 24px; background: linear-gradient(var(--lj-canvas) 40%, transparent); }
     .brand { color: inherit; font: 700 1.2rem var(--lj-font-display); text-decoration: none; }
     .button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: var(--lj-radius); background: var(--lj-accent); color: var(--lj-on-accent); font-weight: 600; text-decoration: none; }
-    .after { padding: clamp(72px, 14vh, 160px) clamp(20px, 5vw, 72px); }
+    .after, [data-lj-fallback] { padding: clamp(96px, 14vh, 160px) clamp(20px, 5vw, 72px); }
 
     #journey h1.lj-copy__title { font-size: clamp(3.25rem, 8vw, 7rem); }
-    #journey .lj-copy__eyebrow { color: var(--lj-muted); }
+    #journey :is(.lj-copy__eyebrow, .lj-hint) { color: var(--lj-text); }
     /* the name of each item, big, on the table itself: no box, no numbers, no arrows. The scroll moves the items */
     #journey:not(.lj-root--stacked) .lj-stage__controls { display: none; }      /* the still page needs them to reach every item */
-    #journey .lj-stage__panel { left: 5vw; right: 5vw; bottom: 6vh; width: auto; padding: 0; border: 0; background: none; text-shadow: 0 4px 30px var(--lj-canvas); }
+    #journey .lj-stage__panel { left: 5vw; right: 5vw; bottom: 6vh; width: auto; padding: 0; border: 0; background: none; }
+    #journey :is(.lj-copy, .lj-hint, .lj-stage__panel) { text-shadow: 0 0 12px var(--lj-canvas), 0 4px 30px var(--lj-canvas); }
     #journey .lj-btn { text-shadow: none; }
     #journey .lj-stage__title { margin: 0 0 10px; font: 600 .78rem var(--lj-font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--lj-muted); }
-    #journey .lj-stage__name { max-width: 55%; padding-bottom: .16em; font-size: clamp(3rem, min(8vw, 15vh), 9rem); line-height: .9; }
+    #journey .lj-stage__name { max-width: 41vw; padding-bottom: .16em; font-size: min(8vw, 15vh, 9rem, 58vw / var(--lj-longest)); line-height: .9; }
     #journey .lj-stage__desc { max-width: min(46ch, 40vw); }
-    @media (orientation: portrait) { #journey .lj-stage__name { max-width: none; font-size: 3rem; } #journey .lj-stage__desc { max-width: 46ch; } }
+    @media (orientation: portrait) { #journey .lj-stage__name { max-width: none; font-size: min(3rem, 130vw / var(--lj-longest)); } #journey .lj-stage__desc { max-width: 46ch; } }
   </style>
 </head>
 <body>
@@ -65,7 +67,7 @@
 
     // what each item is called, in the order they arrive. moment: 'steam' for what is served hot
     const ORDER = [
-      { id: 'cookies', name: 'Butter cookies', description: 'Baked this morning.', alt: 'Five cookies and two mint leaves on a plate' },
+      { id: 'cookies', name: 'Butterscotch cookies', description: 'Baked this morning.', alt: 'Five cookies and two mint leaves on a plate' },
       { id: 'stew', name: 'Squash stew', description: 'With dumplings.', alt: 'A bowl of stew with three dumplings', moment: 'steam' },
       { id: 'toast', name: 'Honey toast', description: 'Berry sauce under, honey on top.', alt: 'Two slices of toast on berry sauce with honey' },
     ];

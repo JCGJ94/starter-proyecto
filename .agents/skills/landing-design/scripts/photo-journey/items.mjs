@@ -6,10 +6,12 @@
 // { "to": "public/journey/items",
 //   "items": [{ "id": "soup",
 //     "steps": ["soup.jpg", "soup-1.png", …, "soup-empty.png"],   the photo; what lands last, taken away; … ; the bare plate
-//     "plate": [cx, cy, rx, ry],   its edge, or an outline [[x, y], …]: a few pixels off do not matter. Not needed if the photo is a cut-out
+//     "plate": [cx, cy, rx, ry],   its edge, if it is an ellipse; if not, its outline [[x, y], …]. Up to 8 px off. Not needed if the photo is a cut-out
 //     "beside": [shapes],          what sticks out of the plate: the handle of a pan
-//     "split": { "0": [shapes] },  only if pieces of one step that touch must fall apart: the outline of each one
-//     "whole": { "0": [shapes] },  only for food of the colour of the sauce it lies in: its exact outline
+//   only if the pieces of a step do not come out right ("0": those that go between steps[0] and steps[1]; "1", the next):
+//     "split": { "0": [shapes] },  pieces that touch and must fall apart: the outline of each one
+//     "whole": { "0": [shapes] },  food of the colour of the sauce it lies in: its exact outline
+//     "pieces": { "0": [shapes] }, the sauce round the food was drawn again: the outline of every piece, up to 8 px off. Nothing else falls
 //     "sauce": "ladle",            the last thing taken away is a sauce under the food: a stew ("ladle") or spread with a "spoon"
 //     "lines": [[width, [[x, y], …]], …],   the first thing taken away is a sauce on top: the way each line was poured
 //     "seconds": 1.6 }] }
@@ -33,6 +35,8 @@ function snap(d, poly, { band = 12, stiff = 30, round = 12 } = {}) {
   const R = new Float32Array(n); for (let k = 2 * n - 1; k >= n; k--) { R[k - n] = r0[k - n] - band + m * q; m = back[k * M + m]; }
   return Array.from({ length: n }, (_, k) => { let s = 0, w = 0; for (let j = -round; j <= round; j++) { const g = round + 1 - Math.abs(j); s += R[(k + j + n) % n] * g; w += g; } return [cx + dir(k)[0] * s / w, cy + dir(k)[1] * s / w]; });
 }
+/** Its edge as a list of points: a plate is an ellipse [cx, cy, rx, ry]; a shape, a box or an outline. */
+const ellipse = (p) => (typeof p[0] === 'number' ? Array.from({ length: 72 }, (_, k) => [p[0] + p[2] * Math.cos(k / 36 * Math.PI), p[1] + p[3] * Math.sin(k / 36 * Math.PI)]) : p), outline = (p) => (typeof p[0] === 'number' ? [[p[0], p[1]], [p[2], p[1]], [p[2], p[3]], [p[0], p[3]]] : p);
 /** What `m` (0..1) covers, see-through round it, with the same soft shadow under every item. */
 function cutout({ d }, m) {
   const near = soften(m, N, N, 3, 3), wide = soften(m, N, N, 8, 3), out = Buffer.alloc(N * N * 4);
@@ -47,6 +51,10 @@ async function pieces({ mask, alpha, color }, shapes = []) {
     const rest = islands(label.map((l) => (cut.has(l) ? 1 : 0)), N).filter((q) => q.length < 0.3 * Math.min(...sizes)), free = new Uint8Array(N * N), q = []; for (const r of rest) for (const i of r) free[i] = 1; for (let i = 0; i < N * N; i++) if (label[i] >= first) q.push(i);
     for (const i of q) for (const j of [i - 1, i + 1, i - N, i + N]) if (free[j]) { free[j] = 0; label[j] = label[i]; q.push(j); }
   }
+  return cutouts(label, alpha, color);
+}
+/** One for each number of `label`. */
+function cutouts(label, alpha, color) {
   const list = new Map(); for (let i = 0; i < N * N; i++) if (label[i]) { const p = list.get(label[i]) ?? { n: 0, y: 0 }; p.n++; p.y += i / N | 0; list.set(label[i], p); }
   const few = [...list].filter(([, p]) => p.n > 60).sort(([, a], [, b]) => a.y / a.n - b.y / b.n).map(([l]) => l), turn = new Map(few.map((l, j) => [l, j + 1])); for (let i = 0; i < N * N; i++) label[i] = turn.get(label[i]) ?? 0;
   // the soft edge round a piece goes with it
@@ -61,10 +69,11 @@ for (const item of spec.items) {
   const { id, steps, seconds = 1.6 } = item, [w, h] = await sizeOf(here(steps[0])); if (Math.abs(w / h - 1) > 0.02) stop(`${steps[0]} must be square`);
   const photo = await read(here(steps[0]), N, N), clear = photo.d.some((v, i) => i % 4 === 3 && v < 10); let now = photo; const groups = [], out = { id, seconds };
   for (let s = 0; s < steps.length - 1; s++) {
-    const { picture, moved } = align(now, await read(here(steps[s + 1]), N, N)); if (moved > 0.05 * N) stop(`${steps[s + 1]} is another view (${Math.round(moved)} px away): ask for it again`);
-    const p = peel(now, picture, { over: 22, crumb: 0.02, whole: item.whole?.[s] && await drawn(item.whole[s], N, N) }), share = p.mask.reduce((a, b) => a + b, 0) / (N * N); if (share < 0.002 || share > 0.7) stop(`${steps[s + 1]} changes ${(100 * share).toFixed(1)}% of ${steps[s]}: ask for it again`);
+    const own = item.pieces?.[s] && await Promise.all(item.pieces[s].map((q) => drawn([snap(now.d, outline(q))], N, N))), where = own && Uint8Array.from(own[0], (_, i) => (own.some((m) => m[i]) ? 1 : 0));
+    const { picture, moved } = align(now, await read(here(steps[s + 1]), N, N), where); if (moved > 0.05 * N) stop(`${steps[s + 1]} is another view (${Math.round(moved)} px away): ask for it again`);
+    const p = peel(now, picture, { over: 22, crumb: 0.02, where, whole: where || (item.whole?.[s] && await drawn(item.whole[s], N, N)) }), share = p.mask.reduce((a, b) => a + b, 0) / (N * N); if (share < 0.002 || share > 0.7) stop(`${steps[s + 1]} changes ${(100 * share).toFixed(1)}% of ${steps[s]}: ask for it again`);
     const last = s === steps.length - 2, how = item.lines && s === 0 ? 'on top' : item.sauce && last ? item.sauce : 'pieces'; let n = '';
-    if (how === 'pieces') { const g = await pieces(p, item.split?.[s]); groups.unshift(g); n = `${g.length} `; }
+    if (how === 'pieces') { const g = own ? cutouts(own.reduce((l, m, j) => l.map((v, i) => (m[i] ? j + 1 : v)), new Int32Array(N * N)), soften(grow(where, N, N, -1), N, N, 1, 1), now) : await pieces(p, item.split?.[s]); groups.unshift(g); n = `${g.length} `; }
     else if (how !== 'on top') { const m = grow(p.mask, N, N, 1), a = soften(m, N, N, 1, 1), xs = [], ys = []; let x = 0, y = 0; for (let i = 0; i < N * N; i++) if (p.mask[i]) { xs.push(i % N); ys.push(i / N | 0); x += i % N; y += i / N | 0; } x /= xs.length; y /= ys.length;
       save({ W: N, H: N, d: Buffer.from(now.d).map((v, i) => (i % 4 === 3 ? 255 * a[i >> 2] : v)) }, `${id}-sauce`); xs.sort((a, b) => a - b); ys.sort((a, b) => a - b); const at = (l, t) => l[Math.round(t * (l.length - 1))];
       if (how === 'spoon') out.spoon = SPOON.map(([u, v]) => [Math.round(at(xs, 0.02) + u * (at(xs, 0.98) - at(xs, 0.02))), Math.round(at(ys, 0.02) + v * (at(ys, 0.98) - at(ys, 0.02)))]);
@@ -73,7 +82,7 @@ for (const item of spec.items) {
   }
   const falling = groups.flat(), m = new Float32Array(N * N);      // the plate, and the food that goes over its edge
   if (clear) for (let i = 0; i < N * N; i++) m[i] = photo.d[i * 4 + 3] / 255;
-  else { if (!item.plate) stop(`${id}: say where the edge of the plate is`); const p = item.plate, edge = typeof p[0] === 'number' ? Array.from({ length: 72 }, (_, k) => [p[0] + p[2] * Math.cos(k / 36 * Math.PI), p[1] + p[3] * Math.sin(k / 36 * Math.PI)]) : p; m.set(soften(await drawn([snap(now.d, edge), ...item.beside ?? []], N, N), N, N, 1, 1)); }
+  else { if (!item.plate) stop(`${id}: say where the edge of the plate is`); m.set(soften(await drawn([snap(now.d, ellipse(item.plate)), ...item.beside ?? []], N, N), N, N, 1, 1)); }
   const bare = m.slice(); for (const f of falling) for (let i = 0; i < N * N; i++) m[i] = Math.max(m[i], f.alpha[i]);
   const whole = (pic, a) => (clear ? { W: N, H: N, d: Buffer.from(pic.d).map((v, i) => (i % 4 === 3 ? photo.d[i] : v)) } : cutout(pic, a)); save(whole(photo, m), id); save(whole(now, bare), `${id}-empty`);
   if (falling.length) save(pack(falling, N), `${id}-pieces`); out.at = falling.map((p) => [p.box[0], p.box[1], p.box[2] - p.box[0], p.box[3] - p.box[1], p.u, p.v]);

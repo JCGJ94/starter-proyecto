@@ -2,10 +2,10 @@
 //   node look.mjs grid <picture> <out.jpg> [wide=1536] [x0 y0 x1 y1]   the picture with a ruler over it, or one part of it closer:
 //                                        1536 wide for walk.json, 1024 for items.json
 //   node look.mjs measures <walk.json | items.json> <out.jpg>     the measures drawn over the photos: every line must lie on what it says
-//   node look.mjs walk <folder>          <folder>/look-walk.jpg: the walk on a wide screen and on a phone, from the first view to the last;
-//                                        and look-cut.jpg: everything that was cut out, on a loud colour
-//   node look.mjs items <folder>         <folder>/look-items.jpg: every item from its empty plate to its photo; and look-cut.jpg
-// walk and items also measure what must be true: the first view is the photo, and what is drawn last is what the page shows next.
+//   node look.mjs walk <walk.json>       look-walk.jpg: the walk on a wide screen and on a phone, from the first view to the last;
+//                                        and look-walk-cut.jpg: everything that was cut out, on a loud colour
+//   node look.mjs items <items.json>     look-items.jpg: every item from its empty plate to its photo; and look-items-cut.jpg
+// walk and items leave their pictures beside the .json, which is not published. They also measure what must be true: the first view is the photo, and what is drawn last is what the page shows next.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -31,11 +31,11 @@ if (what === 'measures') {
   if (spec.inside) { const { inside: r, street: o } = spec, away = (vp, q, c) => line([vp, [vp[0] + (q[0] - vp[0]) * 20, vp[1] + (q[1] - vp[1]) * 20]], c, 1.5);
     await add(r.steps[0], 1536, () => r.back.map((q) => away(r.vp, q, '#0ff')).join('') + closed(r.back, '#0ff') + dots([r.vp]) + label(r.vp, 'vp', '#f66') + (r.things ?? []).map(thing).join('') + closed(r.table.top, '#f0f') + line([[r.table.top[3][0], r.table.foot], [r.table.top[2][0], r.table.foot]], '#f0f') + label([r.table.top[3][0], r.table.foot], 'foot', '#f0f') + (r.table.at || r.table.legs ? thing({ name: 'table legs', at: [...r.table.at ?? [], ...r.table.legs ?? []] }) : ''));
     if (o) await add(o.steps[0], 1536, () => line([[0, o.vp[1]], [1536, o.vp[1]]], '#0ff', 1.5) + dots([o.vp]) + label(o.vp, 'vp: eyes', '#f66') + closed(outline(o.door), '#f0f') + label([o.door[0], o.door[1]], 'door', '#f0f') + (o.things ?? []).map(thing).join('')); }
-  for (const t of spec.items ?? []) await add(t.steps[0], 1024, () => (t.plate ? (typeof t.plate[0] === 'number' ? `<ellipse cx="${t.plate[0]}" cy="${t.plate[1]}" rx="${t.plate[2]}" ry="${t.plate[3]}" fill="none" stroke="#0ff" stroke-width="3"/>` : closed(t.plate, '#0ff')) : '') + (t.beside ?? []).map((q) => closed(outline(q), '#0ff')).join('') + [t.split, t.whole].flatMap((q) => Object.values(q ?? {}).flat()).map((q) => closed(outline(q), '#fd0')).join('') + (t.lines ?? []).map(([w, q]) => line(q, '#f0f8', w)).join('') + label([10, 10], t.id, '#fd0'));
+  for (const t of spec.items ?? []) await add(t.steps[0], 1024, () => (t.plate ? (typeof t.plate[0] === 'number' ? `<ellipse cx="${t.plate[0]}" cy="${t.plate[1]}" rx="${t.plate[2]}" ry="${t.plate[3]}" fill="none" stroke="#0ff" stroke-width="3"/>` : closed(t.plate, '#0ff')) : '') + (t.beside ?? []).map((q) => closed(outline(q), '#0ff')).join('') + [t.split, t.whole, t.pieces].flatMap((q) => Object.values(q ?? {}).flat()).map((q) => closed(outline(q), '#fd0')).join('') + (t.lines ?? []).map(([w, q]) => line(q, '#f0f8', w)).join('') + label([10, 10], t.id, '#fd0'));
   const tall = Math.max(...pictures.map((q) => q.tall)), cols = Math.min(3, pictures.length); await sharp({ create: { width: 900 * cols, height: tall * Math.ceil(pictures.length / cols), channels: 3, background: '#000' } }).composite(pictures.map(({ input }, i) => ({ input, left: 900 * (i % cols), top: tall * Math.floor(i / cols) }))).jpeg({ quality: 85 }).toFile(rest[0]); console.log(`look at ${path.resolve(rest[0])}\n${names.map((n, i) => `${i + 1} ${n}`).join(' · ')}`); process.exit(0);
 }
 
-const root = path.resolve(target), types = { '.js': 'text/javascript', '.webp': 'image/webp' };
+const home = path.dirname(path.resolve(target)), root = path.resolve(home, JSON.parse(fs.readFileSync(target, 'utf8')).to), types = { '.js': 'text/javascript', '.webp': 'image/webp' };
 const server = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = u.startsWith('/assets/') ? path.join(assets, path.normalize(u.slice(8))) : path.join(root, path.normalize(u)); if (u === '/') { r.setHeader('content-type', 'text/html'); r.end('<!doctype html><style>body{margin:0}#a{position:fixed;inset:0}canvas{width:100%;height:100%}</style><div id=a></div>'); return; } if (!fs.existsSync(f)) { r.statusCode = 404; r.end(); return; } r.setHeader('content-type', types[path.extname(f)] ?? 'text/plain'); r.end(fs.readFileSync(f)); });
 await new Promise((k) => server.listen(0, '127.0.0.1', k));
 const { chromium } = await import('playwright').catch(() => import('@playwright/test')), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -63,12 +63,12 @@ const items = async () => {
   return { ends, picture: sheet.toDataURL('image/jpeg', 0.88) };
 };
 const cuts = fs.readdirSync(root).filter((f) => /^cut\.webp$|-pieces\.webp$/.test(f)), loud = await Promise.all(cuts.map((f) => sharp(path.join(root, f)).flatten({ background: '#f0f' }).resize({ width: 1600 }).toBuffer({ resolveWithObject: true })));
-if (cuts.length) await sharp({ create: { width: 1600, height: loud.reduce((s, c) => s + c.info.height, 0), channels: 3, background: '#000' } }).composite(loud.map((c, i) => ({ input: c.data, left: 0, top: loud.slice(0, i).reduce((s, b) => s + b.info.height, 0) }))).jpeg({ quality: 85 }).toFile(path.join(root, 'look-cut.jpg'));
+if (cuts.length) await sharp({ create: { width: 1600, height: loud.reduce((s, c) => s + c.info.height, 0), channels: 3, background: '#000' } }).composite(loud.map((c, i) => ({ input: c.data, left: 0, top: loud.slice(0, i).reduce((s, b) => s + b.info.height, 0) }))).jpeg({ quality: 85 }).toFile(path.join(home, `look-${what}-cut.jpg`));
 let bad = 0; const say = (ok, m) => { console.log((ok ? '✓ ' : '✗ ') + m); if (!ok) bad++; };
 if (what === 'walk') {
   const [a, b] = await Promise.all([run(1120, 630, walk, { small: false }), run(390, 844, walk, { small: true })]), w = (await sharp(a.picture).metadata()).width;
   const phone = await sharp(b.picture).resize(w).toBuffer(), [h1, h2] = [(await sharp(a.picture).metadata()).height, (await sharp(phone).metadata()).height];
-  await sharp({ create: { width: w, height: h1 + h2, channels: 3, background: '#000' } }).composite([{ input: a.picture, left: 0, top: 0 }, { input: phone, left: 0, top: h1 }]).jpeg({ quality: 86 }).toFile(path.join(root, 'look-walk.jpg'));
+  await sharp({ create: { width: w, height: h1 + h2, channels: 3, background: '#000' } }).composite([{ input: a.picture, left: 0, top: 0 }, { input: phone, left: 0, top: h1 }]).jpeg({ quality: 86 }).toFile(path.join(home, 'look-walk.jpg'));
   for (const [n, r] of [['wide', a], ['phone', b]]) for (const [d, what] of [[r.first, 'the first view is the photo'], [r.last, 'the last view is the stage']]) say(d.mean < 4 && d.worst < 25, `${n}: ${what} (${d.mean.toFixed(1)} of 255 apart; at worst ${d.worst.toFixed(0)}, at ${d.at.join(', ')})`);
-} else { const r = await run(900, 900, items); fs.writeFileSync(path.join(root, 'look-items.jpg'), r.picture); for (const [id, v] of r.ends) say(v < 3, `${id}: the pieces make the photo (${v.toFixed(1)} of 255 apart)`); }
-await browser.close(); server.close(); console.log(`look at ${path.join(root, 'look-cut.jpg')}: a hole, a missing leg or something that is not the thing shows there first\nlook at ${path.join(root, `look-${what}.jpg`)}${what === 'walk' ? ': the walk at 0, 0.7, 1.4, 2.2, 3, 4, 5, 6, 7, 8, 9 and 10, on a wide screen and on a phone' : ': one item in each row, from empty to finished'}`); process.exit(bad ? 1 : 0);
+} else { const r = await run(900, 900, items); fs.writeFileSync(path.join(home, 'look-items.jpg'), r.picture); for (const [id, v] of r.ends) say(v < 3, `${id}: the pieces make the photo (${v.toFixed(1)} of 255 apart)`); }
+await browser.close(); server.close(); console.log(`look at ${path.join(home, `look-${what}-cut.jpg`)}: a hole, a missing leg or something that is not the thing shows there first\nlook at ${path.join(home, `look-${what}.jpg`)}${what === 'walk' ? ': the walk at 0, 0.7, 1.4, 2.2, 3, 4, 5, 6, 7, 8, 9 and 10, on a wide screen and on a phone' : ': one item in each row, from empty to finished'}`); process.exit(bad ? 1 : 0);
