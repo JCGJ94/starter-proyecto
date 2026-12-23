@@ -26,7 +26,7 @@ Read only what the current step needs.
 | `references/sources.md` | Before taking code, prompts, fonts, or assets from an outside library. |
 | `references/learnings.md` | Always at step 1, and append at step 9. |
 | `references/journey.md` | The page is a continuous camera journey (routes F and G): intake, camera, prompts, pacing, seam QA. |
-| `references/photo-journey.md` | There are photos of a real place and of its items, and the page should walk in and see each item assemble itself (routes H and I). No video. It is the whole recipe: tools, measures, page and checks. |
+| `references/photo-journey.md` | There are photos of a real place and of its items, and the page should walk in and see each item assemble itself (routes H and I). No video. It is the whole recipe (tools, measures, page and checks) and takes the place of the workflow below. |
 | `assets/journey-engine.js`, `assets/journey-template.html` | Routes F and G. Copy them into the project; do not rewrite the engine. `assets/fixtures/` checks it without generation cost. |
 | `scripts/depth-dolly/` | A journey from still keyframes with no video generator: keyframes chained by crop-and-restore and shown with the engine's `chain` mode (recommended), dishes on the table with per-dish moments, and a depth render for a single still. Its README starts with which route to pick. |
 | `scripts/journey-qa.mjs` | Checking a built journey page in a browser: jumps, dead scroll, reverse, pacing, LCP, bytes, reduced motion. `compare` puts two builds side by side. |

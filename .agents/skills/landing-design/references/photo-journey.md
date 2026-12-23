@@ -2,7 +2,7 @@
 
 The visitor scrolls from the street, through the door, to a table seen from above. There each item (a dish, a product) arrives and assembles itself in front of them. No video and no motion model: a handful of photos cut into layers, drawn in the browser.
 
-**One order is enough** ("make the photo journey with these photos"): do the steps below in order, and ask only what neither the photos nor this page answer.
+**One order is enough** ("make the photo journey with these photos"). Ask once, before you start, for what only the owner can give: the texts that are missing, leave to use an image model (paid: say how many pictures) and to install `sharp` and `playwright` if the project does not have them. Then do the steps in order, to the end. They take the place of the workflow in `SKILL.md`; from there use only the tokens, what comes after the journey and the QA checklist.
 
 | Piece | File |
 |---|---|
@@ -26,7 +26,7 @@ The visitor scrolls from the street, through the door, to a table seen from abov
 | Photo | What it must be |
 |---|---|
 | Inside | taken from the door, straight and level, with the whole table in the middle. No door frame in it: crop it off |
-| Table | its top from straight above, nothing else in the picture, cropped to the shape of the real table |
+| Table | its top from straight above, nothing else in the picture, cropped to the shape of the real table (not known: leave it; step 4 says if it does not fit) |
 | Street, optional | the front, squarely, with the door open, the same room behind and wall on both sides of the door: a phone shows only the middle, as wide as 0.46 of the height. Without this photo the walk starts inside: leave `street` out |
 | Items | one square photo each, from straight above, the whole plate with some plain background |
 
@@ -36,8 +36,8 @@ Without any photo of the inside this route is not possible: use another one from
 
 | Photo | Sentence |
 |---|---|
-| Inside | Show this same room from its open doorway, looking straight in: camera level, at the height of the eyes, the vanishing point in the middle of the picture; floor, both side walls, ceiling and back wall in sight. In the middle, close to the camera and whole, [a table like those in the photo], bare, its long side towards the camera, nothing round it. No door frame. |
-| Table | (attach the inside) Show the top of the table in the middle from straight above, so close that the wood fills the picture up to its four edges, with its boards running from left to right. Nothing on it, no reflections, no shadows. |
+| Inside | Show this same room from its open doorway, looking straight in: camera level, at the height of the eyes, the vanishing point in the middle of the picture; floor, both side walls, ceiling and back wall in sight. In the middle, close to the camera and whole, [a table like those in the photo], bare, its long side towards the camera, 40% of the picture wide, nothing round it. No door frame. |
+| Table | (attach the inside) Show the top of the table in the middle from straight above, so close that it fills the picture up to its four edges: the same material and colour, and its boards, if it has any, running from left to right. Nothing on it, no reflections, no shadows. |
 | Street | (attach the inside too) Show the house of the first photo from across the street, squarely in front of its open door: camera level, at the height of the eyes. The doorway is in the middle, a quarter of the picture wide, with the house on both sides, and nothing covers it. Through it the room of the second photo is seen, exactly that room, well lit. |
 | Item | Show this same dish from straight above, the camera pointing exactly down. The whole plate is seen, centred, with 5% of plain light-grey background round it. |
 
@@ -48,13 +48,13 @@ It must be the same [room]: [what is seen in the real photo, thing by thing: mat
 When it is done, compare it with the attached photo, thing by thing; if something is different, make it again. Reply with only the file name.
 ```
 
-Look at each result next to the real photo: the same food and the same amount, the same furniture, the signs letter by letter. They show what the client sells: the owner approves them before they are published.
+Look at each result next to the real photo: the same food and the same amount, the same furniture, the signs letter by letter. They show what the client sells: the owner approves them before they are published, and must know what no photo showed (a side wall, a ceiling), because it is made up.
 
 Put them in a folder that is not published (`assets/source/journey/`) and look at each one. Write down what stands or hangs in front of the walls, and the order in which a person would put each item together.
 
 ### 1. Setup
 
-The project needs `sharp` and `playwright` (development only; ask before installing). Copy the four files that run in the page.
+The project needs `sharp` and `playwright` (development only). Copy the four files that run in the page.
 
 ### 2. Empty the photos
 
@@ -62,7 +62,7 @@ Ask an image model that edits photos for these pictures, all at the same time. T
 
 | Picture | What goes |
 |---|---|
-| `inside-empty.png` | everything that stands on the floor or hangs from the ceiling, the table too |
+| `inside-empty.png` | everything that stands on the floor or hangs from the ceiling, the table too. What stands against the back wall (a bar, a fridge) stays |
 | `street-empty.png` | what stands in front of the house (pots, benches). Nothing there: skip it, and give one single step |
 | `<item>-1.png`, `-2.png`, … `-empty.png` | one group less each time, starting with what was put last; the last one is the bare plate |
 
@@ -79,7 +79,7 @@ anything that stays has moved or changed size, do it again. Save it as [name].pn
 1536x1536]. Reply with only the file name.
 ```
 
-With Codex, about 2 minutes each (it is a paid service: the owner has to agree):
+With Codex, about 2 minutes each. If it answers `You've hit your usage limit`, no picture was made; it says when to try again:
 
 ```bash
 codex exec -m gpt-6.3-astra -c model_reasoning_effort=high --skip-git-repo-check --sandbox workspace-write -C . -i photo.jpg - < order.md
@@ -121,10 +121,10 @@ Then `look.mjs measures walk.json measures.jpg`: every line must lie on what it 
 ### 4. Build the walk
 
 ```bash
-node scripts/photo-journey/walk.mjs walk.json && node scripts/photo-journey/look.mjs walk <the folder "to">
+node scripts/photo-journey/walk.mjs walk.json && node scripts/photo-journey/look.mjs walk walk.json
 ```
 
-A normal room gives a focal length between 20 and 60 mm and a table with its real proportions. Look at `look-walk.jpg`, frame by frame, and at `look-cut.jpg`, all that was cut out on a loud colour: a broken chair shows there first (scraps of wall or floor round a thing do no harm: they lie on that same wall or floor). Fix the JSON with the table of symptoms. Never retouch by hand what the scripts write.
+A normal room gives a focal length between 20 and 60 mm and a table with its real proportions. Look at `look-walk.jpg`, frame by frame, and at `look-walk-cut.jpg`, all that was cut out on a loud colour: a broken chair shows there first (scraps of wall or floor round a thing do no harm: they lie on that same wall or floor). Fix the JSON with the table of symptoms. Never retouch by hand what the scripts write.
 
 ### 5. Build the items
 
@@ -137,10 +137,10 @@ Write `items.json` (the header of `items.mjs` has every field), check it with `l
 ```
 
 ```bash
-node scripts/photo-journey/items.mjs items.json && node scripts/photo-journey/look.mjs items <the folder "to">
+node scripts/photo-journey/items.mjs items.json && node scripts/photo-journey/look.mjs items items.json
 ```
 
-With more than four or five items, finish one of each kind first (loose pieces, a pile, a stew), show it, and then do the rest. Pieces that touch are told apart where they narrow. Those that must still be separated get an outline each in `split`. Look at `look-cut.jpg` here too. Sauces are never dropped: `ladle` (a stew), `spoon` (spread under the food), `lines` (poured on top).
+With more than four or five items, finish one of each kind first (loose pieces, a pile, a stew), show it, and then do the rest. A plate that is not an ellipse gets its outline. Pieces that touch are told apart where they narrow. Look at `look-items.jpg` and `look-items-cut.jpg`: as many pieces as in the photo, and nothing but food. Sauces are never dropped: `ladle` (a stew), `spoon` (spread under the food), `lines` (poured on top).
 
 ### 6. The page
 
@@ -164,9 +164,9 @@ Change the tokens, the texts and the order of the items. Keep the numbers: they 
 
 ### 7. Check
 
-- In the page, on a desktop, a phone, a tablet and a phone lying down: the walk forward and back, every item half assembled and finished, a scroll that stops between two items (it must land on the next one).
+- `node scripts/journey-qa.mjs <url> --cta <selector> --only desktop,mobile,820x1180,844x390`, and look at its pictures one by one (`journey-qa-out/report.html`): every text can be read, no name lies over its item, the walk never jumps. The jumps it reports where an item arrives are right. A machine without a graphics card shows the photos, not the walk: add `--gl software` (about 5 minutes).
+- By hand: a scroll that stops between two items lands on the next one.
 - Without WebGL and with `Save-Data`: photos instead of the walk. With reduced motion: a still page with every item. The template already does all three.
-- `node scripts/journey-qa.mjs <url> --cta <selector>`. A machine without a graphics card shows the photos, not the walk: add `--gl software`. For your own screenshots there, `force: true` in `buildWalk`, only while testing, and Chromium with `--use-angle=swiftshader --enable-unsafe-swiftshader`.
 - Smoothness and Safari need a real phone. Say so if it was not tried.
 
 ## Symptoms
@@ -183,7 +183,7 @@ Change the tokens, the texts and the order of the items. Keep the numbers: they 
 | `the table does not fit` | corners, `foot`, or `table.jpg` not cropped to the real table | measure closer; crop the photo |
 | The first view is not the photo | `door` or the `vp` of the street are off | measure closer |
 | Two pieces fall as one, or one falls broken | they touch, or it has a neck | the outline of each in `split` |
-| A bit of the plate falls with a piece | the empty plate is not quite the same | ask for that step again |
+| A piece drags sauce or plate with it, or there are more pieces than there should be | the model drew again what lies round it | the outline of every piece in `pieces` |
 
 ## Without an image model
 
