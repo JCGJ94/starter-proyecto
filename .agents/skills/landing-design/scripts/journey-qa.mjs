@@ -12,11 +12,13 @@
 //   --settle MS     wait after each scroll before the first screenshot (default 150); then the
 //                   script waits until two screenshots 120 ms apart match (2 s at most), so eased
 //                   or seeking renderers are measured at rest
-//   --only V        desktop | mobile (default: both)
+//   --only V        desktop | mobile | WIDTHxHEIGHT (a touch screen of that size), or several with commas
+//                   (default: desktop,mobile)
 //   --mask SELS     comma-separated selectors painted over in every screenshot: parts that change
 //                   by design and are not the journey (a header that hides on scroll down, a marquee)
 //   --gl software   on a machine without a graphics card: draw WebGL by software and tell the page that it has
-//                   one. Without it a photo walk (route H) stays on its photos. Slow: do not read its pacing
+//                   one. Without it a photo walk (route H) stays on its photos. Slow, so every screen is
+//                   checked at the same time: do not read its pacing
 //
 // What it measures, per viewport (desktop 1280×720, mobile 390×844 touch):
 //   errors      console errors, page errors, failed or 4xx/5xx requests
@@ -63,6 +65,12 @@ const VIEWPORTS = {
   desktop: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
   mobile: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 },
 };
+const SCREENS = (opt.only || 'desktop,mobile').split(',');
+for (const v of SCREENS) {
+  const [, width, height] = (v.match(/^(\d+)x(\d+)$/) ?? []).map(Number);
+  if (width) VIEWPORTS[v] = { ...VIEWPORTS.mobile, viewport: { width, height } };
+  if (!VIEWPORTS[v]) { console.error(`unknown screen ${v}: desktop, mobile or WIDTHxHEIGHT`); process.exit(2); }
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : 0; };
@@ -361,19 +369,26 @@ function compare(a, b) {
   console.log(`\nwrote ${path.join(a, 'compare.html')}`);
 }
 
-const browser = await chromium.launch(opt.gl ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {});
-const diff = await differ(browser);
+const launch = () => chromium.launch(opt.gl ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {});
+const shared = opt.gl ? null : await launch();      // by software each screen gets its own browser, and none waits for another
+async function check(v) {
+  const browser = shared ?? await launch();
+  const r = await runViewport(browser, v, await differ(browser), opt.out);
+  if (!shared) await browser.close();
+  return r;
+}
 fs.mkdirSync(opt.out, { recursive: true });
 const report = { label: opt.label, url, date: new Date().toISOString(), step: opt.step, settle: opt.settle, mask: opt.mask, viewports: [] };
-for (const v of opt.only ? [opt.only] : ['desktop', 'mobile']) {
+const together = opt.gl && SCREENS.map(check);
+for (const [i, v] of SCREENS.entries()) {
   process.stdout.write(`${v}… `);
-  const r = await runViewport(browser, v, diff, opt.out);
+  const r = await (together ? together[i] : check(v));
   report.viewports.push(r);
   console.log(`${r.fails.length} fail, ${r.warns.length} warn, ${r.pops.length} jump(s)`);
   for (const f of r.fails) console.log(`  FAIL ${f}`);
   for (const f of r.warns) console.log(`  WARN ${f}`);
 }
-await browser.close();
+await shared?.close();
 fs.writeFileSync(path.join(opt.out, 'report.json'), JSON.stringify(report, null, 2));
 fs.writeFileSync(path.join(opt.out, 'report.html'), html(report));
 console.log(`wrote ${path.join(opt.out, 'report.html')}`);
