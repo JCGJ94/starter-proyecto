@@ -11,7 +11,7 @@ Everything here runs locally at no cost and feeds the same engine as generated c
 | A demo meant to close a client, or the client wants real camera motion between places | A paid video generator: route F in `references/journey.md`, starting from the same chained keyframes (steps 1–2). The chain mode moves from one still to the next with a zoom and a dissolve; only a video model gives continuous motion. |
 | One still that should feel alive (a hero) | The depth render (below) on that one still, with small parallax. It stretches every edge it moves: posts, awnings and plants smear into what is behind them. Check those edges, or ship the still. |
 
-Do not use the depth render to join several keyframes: it warps edges and pixelates on large screens (benchmark: `references/learnings.md`, casa-de-ander).
+Do not use the depth render to join several keyframes: it warps edges and pixelates on large screens (benchmark: `references/learnings.md`).
 
 ## Needs
 
@@ -27,7 +27,7 @@ Do not use the depth render to join several keyframes: it warps edges and pixela
    # give crop02.png to the image tool: "restore this blurry crop at full detail; do not move, add or remove anything; keep all text exactly"
    python3 chain-check.py crop02.png k02.png               # passes at ≥250 matches, scale within 3 %, centre within 12 px, rotation < 0.5°
    ```
-   - Retry the image tool when the check fails. Re-check every sign and logo by eye: a model can rewrite a brand name (it wrote "Casa D'Isola" for "Casa D'Ander"). Fix it with an edit that passes the real logo as a second image, then check again.
+   - Retry the image tool when the check fails. Re-check every sign and logo by eye: a model can rewrite a brand name (it changed one word of a sign). Fix it with an edit that passes the real logo as a second image, then check again.
    - A step can be the threshold (half inside) to cross a door; the last one can turn to the table.
    - The pair measurement is known (it is the crop), so `next` is `{ "scale": 1.7, "target": [810, 590] }` with no `align.py`.
    - Then `python3 chain-backprop.py frames steps.json out` (steps: `[{ "name", "from", "scale", "x0", "y0" }]` or `cx`, `cy` instead of `x0`, `y0`). First every child takes its parent's tones (a sign restored a shade lighter would flash in the dissolve). Then it pastes every child's detail back into its parent, last to first. Each pair then agrees where it overlaps (low-frequency difference about 1/255 in the benchmark), so the dissolve shows no morphing.
@@ -89,7 +89,7 @@ D4. **Config** (`casa.json`):
    - `parallax` runs from 0 (flat zoom) to 1.
    - The first frame starts unscaled and anchored at `hero_fy`, so a sign at the top stays in view. The last frame lands unscaled and centred, so a CSS background of the same image continues it without a seam.
    - Optional per frame: `dwell` stretches a dissolve and `lead` starts it earlier.
-   - Camera, all optional (the casa-de-ander values in brackets):
+   - Camera, all optional (the values of the benchmark in brackets):
      - `sway: [x, y]` is a slow drift in screen fractions [0.02, 0.012].
      - `roll` is a slow tilt in degrees [0.5]. Near and far layers move apart with it, so the depth reads even when the zoom is slow.
      - `shutter` is motion blur by temporal supersampling: the share of the frame interval the shutter is open [0.5]. Render time grows with it.
