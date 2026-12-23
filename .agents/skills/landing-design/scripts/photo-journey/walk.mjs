@@ -8,7 +8,7 @@
 //   "inside": {
 //     "steps": ["inside.jpg", "inside-1.png", …, "inside-empty.png"],   the photo, then without the nearest things, … then empty
 //     "vp": [x, y],            where the lines that go away meet: the height of the eyes
-//     "back": [[x, y], …],     the back wall: from its corner with the floor on the left, up, over the roof, down to the one on the right
+//     "back": [[x, y], …],     the back wall (or the foot of a bar in front of it): from its corner with the floor on the left, up, over the roof, down to the one on the right
 //     "things": [{ "name", "at": [shapes], "touch": [x, y] or [[x, y], …], "step": 0 }],
 //     "table": { "top": [far left, far right, near right, near left], "foot": y, "legs": [shapes], "picture": "table.png" } },   legs: exact, the
 //                              ones at the back too. Without them (a cloth, one foot) all that is under the near edge goes with the table
