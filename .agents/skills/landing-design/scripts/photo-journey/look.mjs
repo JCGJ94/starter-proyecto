@@ -67,7 +67,7 @@ const items = async () => {
     const p = frame(1 - 0.19 / a.seconds).getContext('2d').getImageData(0, 0, M, M).data, q = x.getImageData(0, 0, M, M).data; let s = 0; for (let k = 0; k < p.length; k++) if (k % 4 < 3) s += Math.abs(p[k] - q[k]); ends.push([id, s / (p.length * 0.75)]); a.free(); }
   return { ends, picture: sheet.toDataURL('image/jpeg', 0.88) };
 };
-const cuts = fs.readdirSync(root).filter((f) => /^cut\.webp$|-pieces\.webp$/.test(f)), loud = await Promise.all(cuts.map((f) => sharp(path.join(root, f)).flatten({ background: '#f0f' }).resize({ width: 1600 }).toBuffer({ resolveWithObject: true })));
+const cuts = fs.readdirSync(root).filter((f) => /^(street-)?cut\.webp$|-pieces\.webp$/.test(f)), loud = await Promise.all(cuts.map((f) => sharp(path.join(root, f)).flatten({ background: '#f0f' }).resize({ width: 1600 }).toBuffer({ resolveWithObject: true })));
 if (cuts.length) await sharp({ create: { width: 1600, height: loud.reduce((s, c) => s + c.info.height, 0), channels: 3, background: '#000' } }).composite(loud.map((c, i) => ({ input: c.data, left: 0, top: loud.slice(0, i).reduce((s, b) => s + b.info.height, 0) }))).jpeg({ quality: 85 }).toFile(path.join(home, `look-${what}-cut.jpg`));
 let bad = 0; const say = (ok, m) => { console.log((ok ? '✓ ' : '✗ ') + m); if (!ok) bad++; };
 if (what === 'walk') {

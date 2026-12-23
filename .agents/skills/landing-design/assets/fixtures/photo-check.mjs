@@ -51,7 +51,8 @@ const outside = ([x, y, z]) => front(eyeX + (x - eyeX) / z, y / z);
 const street = `<rect width="${W}" height="${H}" fill="#9fc0d8"/>` + shape([[60, 120], [1480, 120], [1480, 760], [60, 760]], '#f1ece2') + shape([[540, 250], [860, 250], [860, 330], [540, 330]], '#2f6b4f') + shape([[180, 420], [440, 420], [440, 640], [180, 640]], '#4d6a78') + shape([[960, 420], [1300, 420], [1300, 640], [960, 640]], '#4d6a78') + shape([[566, 364], [834, 364], [834, 760], [566, 760]], '#6b4526')
   + `<clipPath id="d"><rect x="${door[0]}" y="${door[1]}" width="${door[2] - door[0]}" height="${door[3] - door[1]}"/></clipPath><g clip-path="url(#d)">${room(outside) + bench(outside) + lamp(outside) + table(outside)}</g>`
   + shape([[0, 760], [W, 760], [W, H], [0, H]], '#8d9a8b') + rows(6, (i) => shape([[0, 790 + i * i * 9], [W, 790 + i * i * 9], [W, 794 + i * i * 9], [0, 794 + i * i * 9]], '#6f7b6e'));
-const planter = shape([[880, 740], [1180, 740], [1180, 850], [880, 850]], '#a2653a') + rows(7, (i) => `<circle cx="${905 + i * 42}" cy="${725 - (i % 2) * 16}" r="30" fill="${i % 3 ? '#3f7a45' : '#c0392b'}"/>`);
+const box4 = (x0, y0, x1, y1, fill) => shape([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], fill), wood = '#a2653a';      // with an opening, and a panel that is almost the ground behind it but of another colour
+const planter = box4(880, 740, 1180, 775, wood) + box4(880, 835, 1180, 850, wood) + box4(880, 770, 905, 840, wood) + box4(945, 770, 1180, 840, wood) + box4(960, 775, 1100, 835, '#87765a') + rows(7, (i) => `<circle cx="${905 + i * 42}" cy="${725 - (i % 2) * 16}" r="30" fill="${i % 3 ? '#3f7a45' : '#c0392b'}"/>`);
 
 // the items, 1024 x 1024
 const ring = (c, r, fill) => `<circle cx="512" cy="512" r="${r}" fill="${c}"/><circle cx="512" cy="512" r="${r - 34}" fill="${fill}"/>`, disc = (x, y, r, a, b) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${a}"/>` + rows(6, (i) => `<circle cx="${x + r * 0.55 * Math.cos(i * 1.05)}" cy="${y + r * 0.55 * Math.sin(i * 1.05)}" r="${r * 0.13}" fill="${b}"/>`);
@@ -65,7 +66,7 @@ const smear = (d) => `<clipPath id="s"><path d="M250 420C330 260 620 250 760 360
 const crust = (x, y, a) => [[-124, -76], [-90, -109], [90, -109], [124, -76], [124, 76], [90, 109], [-90, 109], [-124, 76]].map(([u, v]) => { const [c, s] = [Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180)]; return [x + u * c - v * s, y + u * s + v * c].map(Math.round); });      // measured by eye: a few pixels too big
 const pour = [[300, 450], [420, 520], [540, 470], [660, 590], [760, 540]], honey = `<path d="M${pour.map((p) => p.join(' ')).join('L')}" fill="none" stroke="#f2a900" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>`;
 await Promise.all([
-  photo('street.jpg', W, H, street + planter), photo('street-empty.png', W, H, street, [2, 1]), photo('inside.jpg', W, H, room(inside) + bench(inside) + lamp(inside) + table(inside)), photo('inside-empty.png', W, H, room(inside) + '<path d="M800 620H890" stroke="#4a2c16" stroke-width="3"/>', [-2, 3]),
+  photo('street.jpg', W, H, street + planter), photo('street-empty.png', W, H, street + `<rect width="${W}" height="${H}" fill="#ff8a00" opacity=".12"/>`, [2, 1]), photo('inside.jpg', W, H, room(inside) + bench(inside) + lamp(inside) + table(inside)), photo('inside-empty.png', W, H, room(inside) + '<path d="M800 620H890" stroke="#4a2c16" stroke-width="3"/>', [-2, 3]),
   photo('table.jpg', 1200, 1000, rows(boards, (i) => `<rect y="${i * 200}" width="1200" height="200" fill="${plank(i)}" stroke="#6d431d" stroke-width="2"/>`)),
   photo('cookies.jpg', 1024, 1024, navy + shade(cookies)), photo('cookies-empty.png', 1024, 1024, navy, [3, -2]), photo('cookies-bare.png', 1024, 1024, navy),
   photo('stew.jpg', 1024, 1024, bowl + broth + shade(dumplings)), photo('stew-1.png', 1024, 1024, bowl + broth, [2, 2]), photo('stew-empty.png', 1024, 1024, bowl, [-3, 1]),
@@ -99,6 +100,7 @@ if (!w.code) {      // the table hides a corner of the bench: that corner is the
   const size = await sharp(path.join(out, 'walk/cut.webp')).metadata(), own = ([, , , , ...q]) => { const [left, top, width, height] = q.map((v, n) => Math.round(v * [size.width, size.height][n % 2])); return sharp(path.join(out, 'walk/cut.webp')).extract({ left, top, width, height }).raw().toBuffer(); }, d = await own(part); let wood = 0; for (let j = 0; j < d.length; j += 4) if (d[j + 3] > 128 && d[j] > 1.5 * d[j + 2]) wood++;
   const whole = +w.text.match(/bench: (\d+)%/)?.[1]; check('a thing almost the colour of the wall stays whole', near(whole, 63, 3), `${whole}% of its outline`);
   check('the legs at the back stand at their own distance', flats.filter((z) => near(z, T.far, 0.03)).length === 2, `flat at ${flats.join(', ')}`);
+  const pot = +w.text.match(/table: (\d+)%[^]*table: (\d+)%/)?.[2]; check('a part of a thing almost what is behind it is no hole, and its opening stays open, even if the emptied photo comes back warmer', near(pot, 61, 1), `${pot}% of its outline`);
   const [bx, by, bw] = board.p, e = await own(board.p); const solid = (y) => Array.from({ length: 460 }, (_, x) => (y < by ? 0 : e[(Math.round(y - by) * Math.round(bw) + Math.round(538 + x - bx)) * 4 + 3])), behind = Math.max(...[617, 618, 619].flatMap(solid)), thin = Math.min(...[623, 624, 625].flatMap(solid));
   check('the table is cut along its corners, and gives way to the photo from above', thin > 250 && behind < 5 && board.alpha?.({ pitch: 1.5 }) === 0, `its far edge is at least ${thin} of 255 solid, and what is behind it ${behind}`);
   check('a thing never takes what is in front of it', wood < 200, `${wood} px of the table in the bench`);
@@ -176,6 +178,7 @@ const looks = Promise.all([run('look.mjs', 'walk', path.join(out, 'walk.json')),
 try {
   await Promise.all([whole('desktop', { viewport: { width: 1280, height: 720 } }), whole('phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), noWebGL(), noScript(), calm()]);
   for (const r of await looks) for (const line of r.text.split('\n').filter((l) => /^[✓✗]/.test(l))) check(line.slice(2), line[0] === '✓');
+  const loud = await Promise.all(['walk/cut.webp', 'walk/street-cut.webp', 'look-walk-cut.jpg'].map((f) => sharp(path.join(out, f)).metadata())), tall = loud.map((m) => m.height * 1600 / m.width); check('the sheet of what was cut out has the things of the street too', near(tall[2], tall[0] + tall[1], 2), `${Math.round(tall[2])} px tall, for ${Math.round(tall[0])} and ${Math.round(tall[1])}`);
   check('the sheets to look at stay out of what is published', ['walk', 'walk-phone', 'items'].every((f) => fs.existsSync(path.join(out, `look-${f}.jpg`))) && !['walk', 'items'].some((f) => fs.readdirSync(path.join(out, f)).some((n) => /^look/.test(n))));
 } catch (e) { check('run', false, e.message); }
 await browser.close(); server.close();
