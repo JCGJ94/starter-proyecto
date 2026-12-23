@@ -44,7 +44,7 @@ Para que el bucle no se pare en cada edición o comando, la plantilla trae permi
 
 - **Claude Code:** `.claude/settings.json` usa `acceptEdits` y permite `npm`/`pnpm`/`npx`/`node` y `git status|diff|log|add|commit`. Deniega `git push`, `gh`, `git reset --hard`, `git clean`, `rm -rf`, `sudo`, CLIs de deploy (`vercel`, `netlify`, `railway`), `npm publish` y leer `.env*` y `secrets/`. Los subagentes heredan estas reglas. Si la spec autoriza otro stack (p. ej. `python`, `cargo`), añade sus comandos a `allow` antes de arrancar.
 - **OpenCode:** el implementer edita sin preguntar y tiene el mismo mapa de `bash` (gana la última coincidencia); el verifier solo ejecuta build, tests y lectura de git. Comprueba la sintaxis de `permission` con tu versión: OpenCode V2 usa listas `permissions` en lugar de mapas.
-- **Codex:** lanza con `--sandbox workspace-write` y la política de aprobación que prefieras; no se versiona configuración. Para instalar paquetes o abrir un navegador (Playwright, recorrido de fotos) necesita también red: `-c sandbox_workspace_write.network_access=true`.
+- **Codex:** lanza con `--sandbox workspace-write` y la política de aprobación que prefieras; no se versiona configuración. Ahí no tiene red y solo escribe en el proyecto y en `/tmp`: si va a instalar paquetes o abrir un navegador (Playwright, recorrido de fotos), lánzalo con `npm_config_cache=/tmp/npm PLAYWRIGHT_BROWSERS_PATH=0 codex --sandbox workspace-write -c sandbox_workspace_write.network_access=true`.
 - **Pi:** sin cargador de subagentes; trabajo serial.
 
 Push, PR, merge, deploy y datos reales quedan siempre fuera: el coordinador para y te pregunta. Estas reglas no son un sandbox: el aislamiento real lo da el entorno (VPS, contenedor).
@@ -59,10 +59,10 @@ Las skills viven en `.agents/skills/` (estándar Agent Skills, las leen Codex, P
 
 El agente te contesta una vez, con la spec y lo que le falte: textos, permiso para el modelo de imágenes y para instalar. Apruébala y sigue hasta el final.
 
-- Agente: cualquiera que pueda ver imágenes.
+- Agente: cualquiera que pueda ver imágenes. Cuenta con más de media hora para cinco fotos; si Codex llega a su límite de uso, lo hecho queda en el proyecto.
 - Fotos: el interior y cada plato; la fachada es opcional. Valen las de redes sociales, aunque estén torcidas: el modelo de imágenes las endereza y tú les das el visto bueno.
 - Herramientas: `sharp`, `playwright` y un modelo que edite fotos. Sin ese modelo hacen falta fotos rectas, y otras iguales hechas quitando cosas.
-- Claude Code pregunta antes de cada imagen de Codex. Para dejarlo solo, añade `Bash(codex exec *)` a `allow`.
+- Claude Code pregunta antes de cada imagen de Codex. Para dejarlo solo, añade `Bash(codex exec *)` a `allow`; vale para cualquier orden de Codex, también sin sandbox.
 - Detalle: `.agents/skills/landing-design/references/photo-journey.md`.
 
 ## OpenCode

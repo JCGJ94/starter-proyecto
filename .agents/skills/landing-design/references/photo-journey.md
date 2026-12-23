@@ -56,7 +56,7 @@ Put them in a folder that is not published (`assets/source/journey/`) and look a
 
 ### 1. Setup
 
-The project needs `sharp` and `playwright` (development only). Try the browser now: `listen EPERM` means a sandbox without network, and missing libraries need `sudo npx playwright install-deps chromium`; ask the owner for either one. Copy the four files that run in the page next to it (with React, next to the component of step 6). In the commands, `scripts/` and `assets/` are folders of this skill: write their whole path. The paths inside a `.json` start from its own folder.
+The project needs `sharp` and `playwright` (development only) and its browser: `npx playwright install chromium`. If installing fails with `EROFS`, only the project can be written (Codex): put `npm_config_cache=/tmp/npm PLAYWRIGHT_BROWSERS_PATH=0` before every command that installs or opens the browser, and all of it stays in the project. Open a page with the browser now. If it fails, that is the one reason to ask again: `listen EPERM` is a sandbox without network; missing libraries need `npx playwright install-deps chromium` and the administrator password. Copy the four files that run in the page next to it (with React, next to the component of step 6). In the commands, `scripts/` and `assets/` are folders of this skill: write their whole path. The paths inside a `.json` start from its own folder.
 
 ### 2. Empty the photos
 
@@ -110,7 +110,7 @@ Every photo and every generated picture goes into the asset manifest, and the pa
 | Measure | How to find it |
 |---|---|
 | `vp` | where the lines that go away from you meet: follow two joints of the floor until they cross (if the ceiling gives another point, the floor is right). In the street photo, the height of the eyes: usually that of the photo inside, seen through the door |
-| `back` | the back wall: floor on the left, up and over the ceiling (more points if it slopes), floor on the right |
+| `back` | the back wall: floor on the left, up and over the ceiling (more points if it slopes), floor on the right. A bar in front of it counts as the wall: take the height at which its foot meets the floor (`inside-empty.png` shows it), and move every corner out to there along its blue line |
 | `things` | from the farthest to the nearest. `at`: a box with some room around, or an outline where it crosses another thing. A row of chairs or tables along a wall is one thing |
 | `touch` | where it touches the floor, a wall or the ceiling: one point if it faces you; two or more along its base if it goes away from you |
 | `z` | instead of `touch`, for what hangs from a point that is not seen: (height of the photo − y of `vp`) / (y of the floor right under it − y of `vp`) |
@@ -120,7 +120,7 @@ Every photo and every generated picture goes into the asset manifest, and the pa
 | `legs` | a box exactly round each leg of the table, the ones at the back too; an outline if it slants. A cloth, or a single foot: leave it out |
 | `door` | the opening in the street photo, exact |
 
-Then `look.mjs measures walk.json measures.jpg`: every line must lie on what it names. The blue lines follow the edges between walls, floor and ceiling; the green ones run along the joints of the floor and never cross them. Correct until they do; the rest depends on it.
+Then `look.mjs measures walk.json measures.jpg`: every line must lie on what it names. The blue lines follow the edges between walls, floor and ceiling (with a bar, the frame of `back` goes through its foot); the green ones run along the joints of the floor and never cross them. Correct until they do; the rest depends on it.
 
 ### 4. Build the walk
 
@@ -183,6 +183,7 @@ Change the tokens (two groups: the walk, always dark, because its canvas is the 
 | On a phone the house is not seen at the start | the door is wider than what a phone shows (the script says so) | a street photo from farther away |
 | A piece of the table floats next to a chair | two outlines cross (the script says which) | an outline along the edge of the nearer one, instead of a box |
 | A thing slides over the floor as the camera moves | its depth is wrong | put `touch` where it really meets the floor |
+| The foot of the bar spreads over the floor like a skirt | `back` is at the wall, and the bar stands in front of it | `back` at the foot of the bar |
 | The walls bend or the floor does not meet them | `vp` or `back` are off | check them with `look.mjs measures` |
 | `the table does not fit` | corners, `foot`, or `table.jpg` not cropped to the real table | measure closer; crop the photo |
 | The first view is not the photo | `door` or the `vp` of the street are off | measure closer |

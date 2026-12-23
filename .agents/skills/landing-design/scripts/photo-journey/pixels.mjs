@@ -151,6 +151,7 @@ export function peel(a, b, { where = null, fine = null, whole = null, over = 26,
   const lands = islands(m, W), least = Math.max(area, crumb * lands.reduce((v, q) => Math.max(v, q.length), 0)); for (const q of lands) if (q.length < least && !fine?.[q[0]]) for (const i of q) m[i] = 0;
   // through a gap one sees the same wall, or its shadow: an enclosed hole of another hue is a part of the thing, however little it differs.
   // b may come back warmer or cooler as a whole: that is measured where nothing was taken away
+  // shortcut: one tone for the whole photo. If one side comes back much warmer than the other (8 %), good gaps are filled: then, measure it around each thing
   const tone = (c) => { const v = []; for (let i = 0; i < n; i += 5) if (!where[i]) v.push((a.d[i * 4 + c] + 1) / (b.d[i * 4 + c] + 1)); return Float32Array.from(v).sort()[v.length >> 1] ?? 1; }, own = solid && where && hues([0, 1, 2].map(tone));
   const lost = (q) => own && q.every((i) => where[i]) && q.reduce((s, i) => s + (own[i] > over / 2), 0) > q.length / 2;
   for (const q of islands(m.map((v) => 1 - v), W)) if (q.length < 3 * area || lost(q)) for (const i of q) m[i] = 1;
