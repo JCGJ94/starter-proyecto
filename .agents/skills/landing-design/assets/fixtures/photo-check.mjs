@@ -87,7 +87,10 @@ fs.writeFileSync(path.join(out, 'items.json'), JSON.stringify({ to: 'items', ite
 
 // ---- the scripts ----
 const run = (script, ...args) => new Promise((ok) => { let text = ''; const p = spawn(process.execPath, [...process.execArgv, path.join(tools, script), ...args]); for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { text += d; }); p.on('close', (code) => ok({ code, text })); });
-const [w, i] = await Promise.all([run('walk.mjs', path.join(out, 'walk.json')), run('items.mjs', path.join(out, 'items.json'))]);
+const walkFile = path.join(out, 'walk.json'), alone = path.join(out, 'inside-only.json'), [seen, part, square] = ['inside.jpg', 'look-part.jpg', 'look-square.jpg'].map((f) => path.join(out, f));
+fs.writeFileSync(alone, JSON.stringify({ ...JSON.parse(fs.readFileSync(walkFile, 'utf8')), to: 'inside-only', street: undefined }));
+const [w, i, o, ...rulers] = await Promise.all([run('walk.mjs', walkFile), run('items.mjs', path.join(out, 'items.json')), run('walk.mjs', alone),
+  run('look.mjs', 'grid', seen, part, 400, 200, 900, 600), run('look.mjs', 'grid', path.join(out, 'stew.jpg'), square), run('look.mjs', 'grid', seen, square, 400, 200)]);
 const [, deep, eyes, focal, tw, td, tz] = (w.text.match(/room: ([\d.]+) deep, eyes at ([\d.]+); focal length ([\d.]+).*table ([\d.]+) x ([\d.]+) at ([\d.]+)/) ?? []).map(Number);
 check('walk.mjs finds the camera and the room', w.code === 0 && near(deep, 4, 0.03) && near(eyes, FLOOR, 3) && near(focal, F, 25), w.code ? w.text.slice(-300) : `${deep} deep, eyes at ${eyes}, focal length ${focal}`);
 check('walk.mjs finds the table', near(tw, 840, 5) && near(td, 700, 8) && near(tz, 1.5, 0.02), `${tw} x ${td} at ${tz}`);
@@ -109,6 +112,15 @@ if (!i.code) {
 }
 check('items.mjs prepares the three sauces', near(items.stew?.ladle?.[0], 512, 12) && near(items.stew?.ladle?.[1], 512, 12) && items.stew.edge.every(([x, y]) => near(Math.hypot(x - 512, y - 512), 332, 12)) && items.toast?.spoon?.length === 12 && items.toast.pour.length === 1);
 if (w.code || i.code) { console.log(`\n${results.filter(Boolean).length}/${results.length} checks passed`); process.exit(1); }
+
+// slips of the pen, one at a time
+const slip = (script, name, change) => { const j = JSON.parse(fs.readFileSync(path.join(out, script === 'walk.mjs' ? 'walk.json' : 'items.json'), 'utf8')), f = path.join(out, `slip-${name}.json`); j.to = 'slip'; if (j.items) j.items = [j.items[1]]; change(j.items?.[0] ?? j); fs.writeFileSync(f, JSON.stringify(j)); return run(script, f); };
+const slips = await Promise.all([
+  slip('items.mjs', 'units', (t) => { t.plate = [768, 768, 675, 675]; }), slip('items.mjs', 'sauce', (t) => { t.sauce = 'laddle'; }), slip('items.mjs', 'id', (t) => { t.id = '../stew'; }), slip('items.mjs', 'steps', (t) => { delete t.steps; }),
+  slip('walk.mjs', 'field', (j) => { j.Street = j.street; delete j.street; }), slip('walk.mjs', 'far', (j) => { delete j.inside.things[1].z; }), slip('items.mjs', 'order', (t) => { t.steps = [t.steps[0], t.steps[2], t.steps[1]]; })]);
+const named = [/plate.*1024/, /laddle/, /\.\.\/stew/, /"steps" is missing/, /Street/, /lamp.*touch/, /! .*brings back/].map((r, n) => r.test(slips[n].text)); check('a slip in a .json is named by the script', named.every(Boolean) && slips.slice(0, 6).every((r) => r.code === 1), slips.map((r) => `${r.code}: ${r.text.trim().split('\n').findLast((l) => /[✗!]|Error/.test(l)) ?? 'nothing'}`.slice(0, 90)).join(' | '));
+check('without a street photo the page has the same stills to show', !o.code && ['still-1', 'still-2'].every((n) => ['', '-m'].every((m) => fs.existsSync(path.join(out, `inside-only/${n}${m}.webp`)))), o.code ? o.text.slice(-300) : '');
+const cropped = await sharp(part).metadata(); check('the ruler shows the part that was asked for, in the units of each file', near(cropped.width / cropped.height, 500 / 400, 0.01) && /1536/.test(rulers[0].text) && /1024/.test(rulers[1].text) && rulers[2].code > 0, `${cropped.width} x ${cropped.height}; ${rulers.map((r) => `${r.code}: ${r.text.trim().split('/').at(-1)}`).join(' | ')}`);
 
 // ---- the page ----
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.webp': 'image/webp' };

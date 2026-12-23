@@ -21,9 +21,10 @@
 //   something that goes away (a row of tables). "z" instead, if that cannot be seen. step: the picture that shows it whole.
 import fs from 'node:fs';
 import path from 'node:path';
-import { align, clamp, drawn, grow, image, pack, peel, read, sharp, sizeOf } from './pixels.mjs';
+import { align, clamp, drawn, grow, image, pack, peel, read, sharp, sizeOf, written } from './pixels.mjs';
 
-const file = path.resolve(process.argv[2]), spec = JSON.parse(fs.readFileSync(file, 'utf8')), here = (f) => path.resolve(path.dirname(file), f), UNIT = 1536;
+if (!process.argv[2]) { console.error('usage: node walk.mjs <walk.json>'); process.exit(2); }
+const file = path.resolve(process.argv[2]), spec = written(file), here = (f) => path.resolve(path.dirname(file), f), UNIT = 1536;
 const to = here(spec.to), { inside, street } = spec, round = (x, n = 2) => +x.toFixed(n), stop = (m) => { console.error('✗ ' + m); process.exit(1); };
 fs.mkdirSync(to, { recursive: true });
 
@@ -86,7 +87,7 @@ const thing = (t, z, px = (x) => x, py = (y) => y) => { const [x, y, w, h, ...uv
   t.far = t.z ?? Zs.reduce((s, q) => s + q[1], 0) / Zs.length; return `${Zs.length > 1 ? `strips(${num(box)}, ${num(box[1])}, ${num(box[1] + box[3])}, ${num([box[0], Zs[0][1]])}, ${Zs.filter(([v]) => v > box[0] && v < box[0] + box[2]).map(num).concat(num([box[0] + box[2], Zs.at(-1)[1]])).join(', ')})` : `flat(${num(box)}, ${num(t.far)})`};   // ${t.name}`; };
 const sorted = (things, ...how) => things.map((t) => [thing(t, ...how), t.far]).sort((a, b) => b[1] - a[1]).map((r) => r[0]);
 const nearest = street ? 0.9 : 0.98 * Math.min(1, ...[[0, 0], [UNIT, 0], [0, room.h], [UNIT, room.h], [0, VY], [UNIT, VY], [VX, 0]].map(depth));
-atlas(room, 'cut'); save(room.empty, 'room', room.k); save(room.photo, `still-${street ? 2 : 1}`, room.k, 80);
+atlas(room, 'cut'); save(room.empty, 'room', room.k); for (const n of street ? ['still-2'] : ['still-1', 'still-2']) save(room.photo, n, room.k, 80);
 const top = room.things.at(-1), body = room.things.find((t) => t.top), others = room.things.filter((t) => t !== top && t !== body);
 lines.push(`layer('room', { goesOn: true }); room(${num([0, 0, UNIT, room.h])}, ${num(inside.back)}, ${num(nearest)}, ${num(BACK)});`, `layer('cut');`, ...sorted(others, depth), thing({ ...body, z: Zn }),
   `layer('cut', { alpha: (v) => 1 - smooth((v.pitch - 0.3) / 0.15) }); piece(${num(top.part)}, ${[fl, fr, nr, nl].map((p) => num([...p, far(p)])).join(', ')});   // table top`,

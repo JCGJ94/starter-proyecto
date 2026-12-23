@@ -17,9 +17,10 @@
 //     "seconds": 1.6 }] }
 import fs from 'node:fs';
 import path from 'node:path';
-import { align, apart, clamp, drawn, grow, image, islands, pack, peel, read, sizeOf, soften } from './pixels.mjs';
+import { align, apart, clamp, drawn, grow, image, islands, pack, peel, read, sizeOf, soften, written } from './pixels.mjs';
 
-const N = 1024, file = path.resolve(process.argv[2]), spec = JSON.parse(fs.readFileSync(file, 'utf8')), here = (f) => path.resolve(path.dirname(file), f), to = here(spec.to), stop = (m) => { console.error('✗ ' + m); process.exit(1); };
+if (!process.argv[2]) { console.error('usage: node items.mjs <items.json>'); process.exit(2); }
+const N = 1024, file = path.resolve(process.argv[2]), spec = written(file), here = (f) => path.resolve(path.dirname(file), f), to = here(spec.to), stop = (m) => { console.error('✗ ' + m); process.exit(1); };
 fs.mkdirSync(to, { recursive: true });
 
 /** A drawn outline moved to the strongest edge near it: the shortest path round its centre. */
@@ -72,6 +73,7 @@ for (const item of spec.items) {
     const own = item.pieces?.[s] && await Promise.all(item.pieces[s].map((q) => drawn([snap(now.d, outline(q))], N, N))), where = own && Uint8Array.from(own[0], (_, i) => (own.some((m) => m[i]) ? 1 : 0));
     const { picture, moved } = align(now, await read(here(steps[s + 1]), N, N), where); if (moved > 0.05 * N) stop(`${steps[s + 1]} is another view (${Math.round(moved)} px away): ask for it again`);
     const p = peel(now, picture, { over: 22, crumb: 0.02, where, whole: where || (item.whole?.[s] && await drawn(item.whole[s], N, N)) }), share = p.mask.reduce((a, b) => a + b, 0) / (N * N); if (share < 0.002 || share > 0.7) stop(`${steps[s + 1]} changes ${(100 * share).toFixed(1)}% of ${steps[s]}: ask for it again`);
+    if (s) { let n = 0, same = 0; for (let i = 0; i < N * N; i++) if (p.mask[i]) { const q = i * 4; n++; if (Math.abs(picture.d[q] - photo.d[q]) + Math.abs(picture.d[q + 1] - photo.d[q + 1]) + Math.abs(picture.d[q + 2] - photo.d[q + 2]) < 45) same++; } if (same > 0.5 * n) console.log(`  ! ${steps[s + 1]} brings back what had gone in ${steps[s]}: the steps go from the photo to the bare plate`); }
     const last = s === steps.length - 2, how = item.lines && s === 0 ? 'on top' : item.sauce && last ? item.sauce : 'pieces'; let n = '';
     if (how === 'pieces') { const g = own ? cutouts(own.reduce((l, m, j) => l.map((v, i) => (m[i] ? j + 1 : v)), new Int32Array(N * N)), soften(grow(where, N, N, -1), N, N, 1, 1), now) : await pieces(p, item.split?.[s]); groups.unshift(g); n = `${g.length} `; }
     else if (how !== 'on top') { const m = grow(p.mask, N, N, 1), a = soften(m, N, N, 1, 1), xs = [], ys = []; let x = 0, y = 0; for (let i = 0; i < N * N; i++) if (p.mask[i]) { xs.push(i % N); ys.push(i / N | 0); x += i % N; y += i / N | 0; } x /= xs.length; y /= ys.length;

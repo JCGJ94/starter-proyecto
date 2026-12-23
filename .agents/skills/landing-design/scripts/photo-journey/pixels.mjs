@@ -1,4 +1,6 @@
-// What walk.mjs and items.mjs share: pictures as { W, H, d: RGBA bytes }, and telling what one has that another has not.
+// What the three scripts share: reading their .json, pictures as { W, H, d: RGBA bytes }, and telling what one has that another has not.
+import fs from 'node:fs';
+import path from 'node:path';
 import sharp from 'sharp';
 export { sharp };
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), step = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -7,6 +9,25 @@ export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), step = (a
 export const sizeOf = async (file) => { const { width: w, height: h, orientation = 1 } = await sharp(file).metadata(); return orientation > 4 ? [h, w] : [w, h]; };
 export const read = async (file, W, H) => ({ W, H, d: await sharp(file).rotate().resize(W, H, { fit: 'fill' }).ensureAlpha().raw().toBuffer() });
 export const image = ({ d, W, H }) => sharp(d, { raw: { width: W, height: H, channels: 4 } });
+
+/** A walk.json or an items.json, read. A slip in it stops the script here: it would be noticed much later, if at all. */
+export function written(file) {
+  const spec = JSON.parse(fs.readFileSync(file, 'utf8')), stop = (m) => { console.error(`✗ ${path.basename(file)}: ${m}`); process.exit(1); };
+  const fields = (where, o, needs, may = []) => { const all = [...needs, ...may], none = needs.find((n) => o[n] == null), odd = Object.keys(o).find((n) => !all.includes(n)); if (none) stop(`${where}: "${none}" is missing`); if (odd) stop(`${where}: nothing reads "${odd}". It takes ${all.join(', ')}`); };
+  if (spec.items) {
+    fields('the file', spec, ['to', 'items']);
+    for (const t of spec.items) {
+      fields(t.id ?? 'an item', t, ['id', 'steps'], ['plate', 'beside', 'split', 'whole', 'pieces', 'sauce', 'lines', 'seconds']); const [x, y, rx, ry] = t.plate ?? [];
+      if (!/^[\w-]+$/.test(t.id) || spec.items.some((o) => o !== t && o.id === t.id)) stop(`"${t.id}" names its files: letters, numbers, - and _, and no two alike`);
+      if (t.sauce && !['ladle', 'spoon'].includes(t.sauce)) stop(`${t.id}: a sauce is "ladle" or "spoon", not "${t.sauce}"`);
+      if (t.plate && (ry ? [x - rx, y - ry, x + rx, y + ry] : t.plate.flat()).some((v) => v < -40 || v > 1064)) stop(`${t.id}: the plate goes out of the picture. Measure it as if the photo were 1024 wide`);
+    }
+    return spec;
+  }
+  const { inside, street } = spec; fields('the file', spec, ['to', 'inside'], ['street', 'keys']); fields('inside', inside, ['steps', 'vp', 'back', 'table'], ['things']); fields('table', inside.table, ['top', 'foot', 'picture'], ['legs', 'at', 'step']); if (street) fields('street', street, ['steps', 'vp', 'door'], ['things']);
+  for (const t of [...inside.things ?? [], ...street?.things ?? []]) { fields(t.name ?? 'a thing', t, ['name'], ['at', 'thread', 'whole', 'touch', 'z', 'step']); if (!(t.at ?? t.whole)) stop(`${t.name}: "at" is missing`); if (!t.touch && !t.z) stop(`${t.name}: how far is it? "touch" is missing (or "z", for what hangs)`); }
+  return spec;
+}
 
 /** Box blur, repeated. */
 export function soften(m, W, H, r, times = 2) {

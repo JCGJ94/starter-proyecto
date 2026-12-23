@@ -121,7 +121,7 @@ export function buildWalk(host, { scene, base, isMobile, isTall, onReady, onFail
   };
   const fail = () => { if (destroyed) return; destroy(); onFail(); };
   // the stills stay until everything can be drawn: never half a room
-  Promise.all(textures.map(load)).then(() => { if (destroyed) return; ready = true; draw(); onReady(); }).catch(fail);
+  Promise.all(textures.map(load)).then(() => { if (destroyed) return; ready = true; draw(); onReady(); }).catch((e) => { if (!destroyed) console.warn('[walk] the stills stay:', e.message); fail(); });
   const lost = (e) => { e.preventDefault(); fail(); };
   canvas.addEventListener('webglcontextlost', lost);
 

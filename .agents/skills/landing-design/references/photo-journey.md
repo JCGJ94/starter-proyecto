@@ -54,7 +54,7 @@ Put them in a folder that is not published (`assets/source/journey/`) and look a
 
 ### 1. Setup
 
-The project needs `sharp` and `playwright` (development only). Copy the four files that run in the page.
+The project needs `sharp` and `playwright` (development only). Copy the four files that run in the page next to it (with React, next to the component of step 6). In the commands, `scripts/` and `assets/` are folders of this skill: write their whole path. The paths inside a `.json` start from its own folder.
 
 ### 2. Empty the photos
 
@@ -89,7 +89,7 @@ Every photo and every generated picture goes into the asset manifest, and the pa
 
 ### 3. Measure the walk
 
-`node scripts/photo-journey/look.mjs grid inside.jpg grid.jpg` lays a ruler over the photo; add `x0 y0 x1 y1` to see one part closer. Write `walk.json`:
+`node scripts/photo-journey/look.mjs grid inside.jpg grid.jpg` lays a ruler over the photo, as if it were 1536 wide: every number of `walk.json` is in that unit. Add `x0 y0 x1 y1` to see one part closer. Write `walk.json`:
 
 ```json
 { "to": "../../../public/journey/walk",
@@ -130,7 +130,7 @@ A normal room gives a focal length between 20 and 60 mm and a table with its rea
 
 ### 5. Build the items
 
-Write `items.json` (the header of `items.mjs` has every field), check it with `look.mjs measures`, build it and look at it:
+Write `items.json` (the header of `items.mjs` has every field), check it with `look.mjs measures`, build it and look at it. Its unit is the photo at 1024 wide; the ruler of step 3 already uses it for a square photo:
 
 ```json
 { "to": "../../../public/journey/items", "items": [
@@ -168,7 +168,7 @@ Change the tokens (two groups: the walk, always dark, because its canvas is the 
 
 - `node scripts/journey-qa.mjs <url> --cta <selector> --only desktop,mobile,820x1180,844x390`, and look at its pictures one by one (`journey-qa-out/report.html`): every text can be read, on the still page too, no name lies over its item, the walk never jumps. A jump that it reports with the name of an item is that item arriving: it is right. A machine without a graphics card shows the photos, not the walk: add `--gl software` (about 5 minutes).
 - By hand: a scroll that stops between two items lands on the next one.
-- Without WebGL and with `Save-Data`: photos instead of the walk. With reduced motion: a still page with every item. The template already does all three.
+- Without WebGL and with `Save-Data`: photos instead of the walk. With reduced motion: a still page with every item. The template already does all three. If the owner sees the still page on their own phone, that setting is on in it; the template has a commented line (`mode`) for an owner who wants the walk for everybody.
 - Smoothness and Safari need a real phone. Say so if it was not tried.
 
 ## Symptoms
