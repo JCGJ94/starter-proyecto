@@ -32,6 +32,6 @@ while [ $# -ge 2 ]; do
   shift; k=$((k + 1))
 done
 if [ "${STAGE:-0}" = 1 ]; then
-  ffmpeg -v error -y -sseof -0.3 -i "$last" -update 1 -vf "$TORGB" -c:v libwebp -quality 90 "$O/stage$SUF.webp"
+  ffmpeg -v error -y -sseof -0.3 -i "$last" -update 1 -vf "$TORGB" -c:v libwebp -quality 90 -f image2 "$O/stage$SUF.webp"
   echo "stage$SUF: last frame of $(basename "$last")"
 fi

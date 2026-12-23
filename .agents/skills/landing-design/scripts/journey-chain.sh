@@ -294,7 +294,7 @@ enc() { # src out mobile
   fi
 }
 webp_first() { ffmpeg -v error -y -i "$1" -frames:v 1 -vf "$(torgb_vf "$1")" -c:v libwebp -quality "${3:-85}" "$2"; }
-webp_last()  { ffmpeg -v error -y -sseof -0.3 -i "$1" -update 1 -vf "$(torgb_vf "$1")" -c:v libwebp -quality "${3:-90}" "$2"; }
+webp_last()  { ffmpeg -v error -y -sseof -0.3 -i "$1" -update 1 -vf "$(torgb_vf "$1")" -c:v libwebp -quality "${3:-90}" -f image2 "$2"; }
 
 cmd_encode() {
   local name msrc mode id last
