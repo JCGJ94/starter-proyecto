@@ -2,7 +2,9 @@
 
 The visitor scrolls from the street, through the door, to a table seen from above. There each item (a dish, a product) arrives and assembles itself in front of them. No video and no motion model: a handful of photos cut into layers, drawn in the browser.
 
-**One order is enough** ("make the photo journey with these photos"). Ask once, before you start, for what only the owner can give: the texts that are missing, leave to use an image model (paid: say how many pictures) and to install `sharp` and `playwright` if the project does not have them. Then do the steps in order, to the end. They take the place of the workflow in `SKILL.md`; from there use only the tokens, what comes after the journey and the QA checklist.
+You must be able to see pictures: every measure is read off a photo and every result is judged by eye. If you cannot, say so and stop.
+
+**One order is enough** ("make the photo journey with these photos"). Ask once, before you start, for what only the owner can give: the texts that are missing, leave to use an image model (paid: say how many pictures) and to install `sharp` and `playwright` if the project does not have them. If the project wants an approved spec first, write a short one from these steps and ask for its approval in that same message. After the answer, do the steps in order, to the end. They take the place of the workflow in `SKILL.md`; from there use only the tokens, what comes after the journey and the QA checklist.
 
 | Piece | File |
 |---|---|
@@ -54,7 +56,7 @@ Put them in a folder that is not published (`assets/source/journey/`) and look a
 
 ### 1. Setup
 
-The project needs `sharp` and `playwright` (development only). Copy the four files that run in the page next to it (with React, next to the component of step 6). In the commands, `scripts/` and `assets/` are folders of this skill: write their whole path. The paths inside a `.json` start from its own folder.
+The project needs `sharp` and `playwright` (development only). Try the browser now: `listen EPERM` means a sandbox without network, and missing libraries need `sudo npx playwright install-deps chromium`; ask the owner for either one. Copy the four files that run in the page next to it (with React, next to the component of step 6). In the commands, `scripts/` and `assets/` are folders of this skill: write their whole path. The paths inside a `.json` start from its own folder.
 
 ### 2. Empty the photos
 
