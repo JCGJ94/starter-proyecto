@@ -26,13 +26,15 @@
 //   bytes       transferred bytes by type after the whole page was scrolled
 //   pops        sweeps the journey in small steps and diffs consecutive screenshots;
 //               a step whose change is far above its neighbours is a visible jump (a seam pop,
-//               a cut, a late image). Each one is saved as a before/after pair to look at.
+//               a cut, a late image), or an item of the stage that arrives, which is right. Each one is
+//               saved as a before/after pair to look at, with the words that are on the screen after it.
 //   still runs  stretches of scroll where nothing on screen changes (dead scroll)
 //   reverse     the same scroll position reached from below must look the same (within one
 //               step's change: a video seek may land on the neighbouring frame)
 //   pacing      frame intervals and long tasks while wheel-scrolling through the journey
 //               (headless timing: use it to compare versions, not as a device number)
-//   reduced     prefers-reduced-motion: no horizontal overflow, CTA reachable, journey copy in the DOM
+//   reduced     prefers-reduced-motion: no horizontal overflow, CTA reachable, journey copy in the DOM,
+//               and two pictures of the still page: its top and its stage
 //
 // Exit code 1 when a FAIL is found (errors, overflow, CTA missing). Pops and pacing are WARN:
 // a person looks at the saved pairs before deciding.
@@ -136,7 +138,8 @@ async function stepState(page) {
         return o > 0.5 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
       });
     }
-    return { overflow, ctaVisible };
+    const words = [...document.querySelectorAll('.lj-copy:not([inert]) .lj-copy__title, .lj-stage.is-active .lj-stage__name')].pop()?.textContent ?? '';
+    return { overflow, ctaVisible, words };
   }, opt.cta);
 }
 
@@ -204,10 +207,10 @@ async function runViewport(browser, name, diff, outDir) {
       const n = res.pops.length + 1;
       fs.writeFileSync(path.join(dir, `pop-${n}-a.jpg`), shots[i]);
       fs.writeFileSync(path.join(dir, `pop-${n}-b.jpg`), shots[i + 1]);
-      res.pops.push({ n, atVh: pos(i), diff: r1(d[i]), localMedian: r1(m) });
+      res.pops.push({ n, atVh: pos(i), diff: r1(d[i]), localMedian: r1(m), words: states[i + 1].words });
     }
   }
-  if (res.pops.length) res.warns.push(`${res.pops.length} visible jump(s): look at ${name}/pop-*.jpg`);
+  if (res.pops.length) res.warns.push(`${res.pops.length} visible jump(s), at ${res.pops.map((p) => p.atVh + ' vh' + (p.words && ` “${p.words}”`)).join(', ')}: look at ${name}/pop-*.jpg`);
 
   // Still runs: ≥ 1 vh of scroll with no visible change.
   res.stillRuns = [];
@@ -303,7 +306,9 @@ async function runViewport(browser, name, diff, outDir) {
     return { textLen: el ? el.innerText.trim().length : null, height: document.documentElement.scrollHeight / innerHeight, videos: document.querySelectorAll('video').length };
   }, opt.journey);
   await rp.screenshot({ path: path.join(dir, 'reduced-top.jpg'), type: 'jpeg', quality: 70 });
-  res.reduced = { overflow: rs.overflow, ctaVisible: rs.ctaVisible, journeyTextChars: rinfo.textLen, pageHeightVh: r1(rinfo.height), videos: rinfo.videos, errors: rerr };
+  const end = rp.locator('.lj-stack__stage'), pictures = ['reduced-top.jpg'];
+  if (await end.count()) { await end.scrollIntoViewIfNeeded(); await sleep(800); await end.screenshot({ path: path.join(dir, 'reduced-stage.jpg'), type: 'jpeg', quality: 70 }); pictures.push('reduced-stage.jpg'); }
+  res.reduced = { overflow: rs.overflow, ctaVisible: rs.ctaVisible, journeyTextChars: rinfo.textLen, pageHeightVh: r1(rinfo.height), videos: rinfo.videos, errors: rerr, pictures };
   if (rs.overflow) res.fails.push('reduced motion: horizontal overflow');
   if (opt.cta && !rs.ctaVisible) res.fails.push('reduced motion: CTA not visible in the first viewport');
   if (rerr.length) res.fails.push('reduced motion: page errors');
@@ -333,8 +338,9 @@ function html(report) {
   ${row('Still runs', r.stillRuns.map((x) => `${x.fromVh}–${x.toVh} vh`).join(' · ') || 'none')}
   ${row('Reduced motion', `height ${r.reduced.pageHeightVh} vh · videos ${r.reduced.videos} · journey text ${r.reduced.journeyTextChars} chars`)}</table>
   <p>Change between consecutive steps (orange = jump):</p>${curveSvg(r)}
-  ${r.pops.map((p) => `<figure><div class="pair"><img src="${r.name}/pop-${p.n}-a.jpg" alt=""><img src="${r.name}/pop-${p.n}-b.jpg" alt=""></div><figcaption>Jump ${p.n} at ${p.atVh} vh: ${p.diff}% (around it ${p.localMedian}%)</figcaption></figure>`).join('')}
+  ${r.pops.map((p) => `<figure><div class="pair"><img src="${r.name}/pop-${p.n}-a.jpg" alt=""><img src="${r.name}/pop-${p.n}-b.jpg" alt=""></div><figcaption>Jump ${p.n} at ${p.atVh} vh${p.words && ` “${p.words}”`}: ${p.diff}% (around it ${p.localMedian}%)</figcaption></figure>`).join('')}
   <div class="sheet">${r.sheet.map((s) => `<figure><img src="${s.file}" alt="" loading="lazy"><figcaption>${s.atVh} vh</figcaption></figure>`).join('')}</div>
+  <p>The still page (reduced motion):</p><div class="pair">${r.reduced.pictures.map((f) => `<img src="${r.name}/${f}" alt="">`).join('')}</div>
   ${r.errors.length ? `<pre>${r.errors.join('\n')}</pre>` : ''}`).join('');
   return `<!doctype html><meta charset="utf-8"><title>Journey QA · ${report.label}</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;margin:32px;color:#1f1a14;background:#f7f4ee}table{border-collapse:collapse;margin:12px 0}th,td{text-align:left;padding:4px 12px 4px 0;vertical-align:top}th{color:#6b6254;font-weight:500}
