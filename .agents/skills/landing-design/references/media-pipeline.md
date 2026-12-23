@@ -13,6 +13,8 @@ A reference video is never required. Good still images are enough: current image
 | E. Reference video input | a reference clip | extracting a direction and motion intent | rights of the clip; inspiration only |
 | F. Chained flight | an image-to-video model with start **and** end frame control | one continuous camera journey through several scenes, no cuts | several generations; budget and seam QA required |
 | G. Video to interaction | route C, D, or F plus a planned final frame | a scroll journey that ends on a stage where the visitor interacts (products, dishes, configurator) | registration between video and DOM layers |
+| H. Photo walk | a photo of the room, optionally one of the street, and an image model that edits photos; or straight shots, and the same ones with things taken away | from the street to the table of one real place, with real perspective and no video | a few measures per photo; WebGL2, with stills where it is missing |
+| I. Item assembly | one photo of each item from straight above, and the same one emptied step by step | dishes or products that put themselves together when the scroll lands on them | one or two edited pictures per item |
 
 Every route ends with: poster image, reduced-motion behavior, failure fallback, and an asset manifest entry.
 
@@ -130,7 +132,7 @@ The camera enters each scene and flows to the next one without a visible cut. Te
 6. **Pipeline and adapters:** `scripts/journey-chain.sh` runs stills → chain → encodes → seams → config through a generator adapter in `adapters/`. `adapters/dryrun.sh` runs it end to end at zero cost.
 7. **Engine:** copy `assets/journey-engine.js` (and start from `assets/journey-template.html`); do not rewrite it per project. It loads clips as Blobs, coalesces seeks, primes iOS video, ignores URL-bar resizes, crossfades seams, runs as a sticky chapter so the page continues after it, renders stacked sections under reduced motion, and implements route G (`stage`). Fixes found in a project go back into the engine, not only into the project. Keep `assets/LICENSE-scroll-world.txt` next to it. Check it without generation cost: `bash assets/fixtures/make-fixtures.sh && node assets/fixtures/engine-check.mjs` (needs ffmpeg, python3, and Playwright).
 8. **Frames for posters, connectors, and the stage** come from the clips themselves, with two rules (the pipeline applies both):
-   - *Last frame:* decode the end and keep overwriting, `ffmpeg -sseof -0.3 -i clip.mp4 -update 1 last.png`. `-sseof -x -frames:v 1` returns the first frame after the seek point, which is not the last one.
+   - *Last frame:* decode the end and keep overwriting, `ffmpeg -sseof -0.3 -i clip.mp4 -update 1 last.png`. For a `.webp`, add `-f image2`: ffmpeg 8 writes an animation without it. `-sseof -x -frames:v 1` returns the first frame after the seek point, which is not the last one.
    - *Colour:* convert with the clip's own matrix, for BT.709 `-vf scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24`, and tag the encodes (`-colorspace bt709 …`). Otherwise the still is a few levels off and the swap between still and video flashes.
 9. **Seam QA:** `journey-chain.sh seams`, then judge by composition and scroll forward and backward across every seam (`journey.md`, section 7).
 
@@ -147,6 +149,10 @@ The scroll journey (route C, D, or F) arrives at a composition that becomes a st
 7. **Fallbacks:** under reduced motion or without video, the page opens directly on the stage still with the interactive items; nothing depends on the journey to be usable.
 8. **QA:** check the handoff at several viewport sizes (no jump, no scale pop), keyboard control of the items, item alignment with the stage, and contrast of item text over the stage.
 
+## Routes H and I: photo walk and item assembly
+
+`references/photo-journey.md` has the whole recipe. The walk replaces the clips of route F and ends on the stage of route G; the items are that stage's.
+
 ## Route E: reference video input
 
 - Extract key frames at scene changes and transcribe speech if you can; cite timestamps.
@@ -157,7 +163,7 @@ The scroll journey (route C, D, or F) arrives at a composition that becomes a st
 
 ```text
 Asset:
-Route: A | B | C | D | E
+Route: A | B | C | D | E | F | G | H | I
 Origin: supplied by client | generated (model, date) | licensed (provider, URL) | own photo
 Prompt or source image:
 License / commercial-use basis and attribution:

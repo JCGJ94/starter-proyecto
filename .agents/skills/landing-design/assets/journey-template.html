@@ -49,6 +49,12 @@
     .after { padding: clamp(72px, 14vh, 160px) clamp(20px, 5vw, 72px); max-width: 1100px; margin: 0 auto; }
     .after h2 { font-family: var(--lj-font-display); font-size: clamp(2rem, 4vw, 3rem); margin: 0 0 16px; }
     .after p { max-width: 60ch; line-height: 1.6; }
+    .proof { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; padding-block: 40px; border-bottom: 1px solid var(--lj-border); }
+    .metric { font-size: 1.25rem; margin: 0; } .metric strong { font-family: var(--lj-font-display); font-size: 2.5rem; }
+    .source { color: var(--lj-muted); margin: 0; }
+    .visit dl { display: grid; grid-template-columns: max-content 1fr; gap: 12px 32px; margin: 0; }
+    .visit dt { color: var(--lj-muted); }
+    .visit dd { margin: 0; }
     footer { padding: 40px clamp(20px, 5vw, 72px); border-top: 1px solid var(--lj-border); color: var(--lj-muted); }
   </style>
 </head>
@@ -64,15 +70,31 @@
     <!-- The journey is one chapter of the page. Keep the content after it in normal flow. -->
     <section id="journey" aria-label="A walk through BRAND"></section>
 
-    <section id="after-journey" class="after">
-      <h2>Content after the journey</h2>
-      <p>Pricing, testimonials, FAQ and the final CTA continue here in normal document flow
-         (see sections.md). The journey above never covers them.</p>
+    <!-- After the journey: normal flow, skeleton from sections.md "Journey pages".
+         Delete any section you have no real content for. -->
+    <section id="after-journey" class="after proof" aria-label="What guests say">
+      <p class="metric"><strong>4.8</strong> on 1,240 Google reviews</p>
+      <p class="source">Source and date of the figure. Real numbers only.</p>
     </section>
 
-    <section id="book" class="after">
-      <h2>Final CTA</h2>
-      <p>Repeat the primary action with the same label as the hero.</p>
+    <section class="after story">
+      <h2>The people behind it</h2>
+      <p>Origin, people, one photograph from the same places the camera walked through.</p>
+    </section>
+
+    <section id="visit" class="after visit">
+      <h2>Visit</h2>
+      <dl>
+        <dt>Hours</dt><dd>Thu–Mon 13:00–23:00 · as text, never as an image</dd>
+        <dt>Address</dt><dd>Street, town · <a href="#">Directions</a></dd>
+        <dt>Good to know</dt><dd>Terrace · parking · pets welcome</dd>
+      </dl>
+    </section>
+
+    <section id="book" class="after final">
+      <h2>Book a table</h2>
+      <p>One line that adds new information (how far ahead to book, groups).</p>
+      <a class="header-cta" href="#book">Book a table</a>
     </section>
   </main>
 

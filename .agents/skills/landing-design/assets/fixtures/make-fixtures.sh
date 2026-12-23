@@ -48,9 +48,10 @@ done
 # Stage = ACTUAL last frame of the last clip (never a fresh render).
 # Decode the final 0.3 s and keep overwriting: the file ends as the very last frame.
 # (`-sseof -x -frames:v 1` would stop at the FIRST frame after the seek point,
-#  which is one or more frames before the end, and the stage handoff then jumps.)
-$FF -sseof -0.3 -i "$OUT/vid/scene-3.mp4"   -update 1 $TORGB -c:v libwebp -quality 90 "$OUT/stage.webp"
-$FF -sseof -0.3 -i "$OUT/vid/scene-3-m.mp4" -update 1 $TORGB -c:v libwebp -quality 90 "$OUT/stage-m.webp"
+#  which is one or more frames before the end, and the stage handoff then jumps.
+#  Without `-f image2`, ffmpeg 8 writes those frames as an animated .webp.)
+$FF -sseof -0.3 -i "$OUT/vid/scene-3.mp4"   -update 1 $TORGB -c:v libwebp -quality 90 -f image2 "$OUT/stage.webp"
+$FF -sseof -0.3 -i "$OUT/vid/scene-3-m.mp4" -update 1 $TORGB -c:v libwebp -quality 90 -f image2 "$OUT/stage-m.webp"
 
 # Stage items: transparent discs ("plates") with a label.
 for spec in "a:Item A:0xd9a441" "b:Item B:0x4f8a6b" "c:Item C:0xb5483a"; do

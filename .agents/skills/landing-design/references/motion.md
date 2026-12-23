@@ -86,11 +86,12 @@ Shader checklist:
 - Reduced motion: render one still frame.
 - Text over a shader keeps contrast at every frame; test the brightest and darkest moments.
 
-## Continuous journey: three ways to build it
+## Continuous journey: four ways to build it
 
 | Way | Look | Interactivity | Weight | Use when |
 |---|---|---|---|---|
 | Pre-rendered video scrubbed by scroll (`media-pipeline.md` routes D and F) | photoreal, cinematic | none during the journey | light to medium; mobile-friendly with proper encoding | realistic places and products |
+| Photos cut into layers over a hidden relief (`photo-journey.md`) | the real photos, with real perspective | none during the walk; items assemble at the end | light: 2 to 3 MB on a phone | one real place, from the door to a table |
 | Real-time 3D camera path | stylized or modeled | full | heavy; needs a loading state and a fallback | the scene must react to the visitor |
 | CSS 3D on images | depth through perspective | hover and click | lightest | galleries, menus, portfolios |
 
