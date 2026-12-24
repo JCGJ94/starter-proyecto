@@ -169,3 +169,12 @@ Keep this file short: promoted entries can be collapsed to one line each once th
   Rule: every visible pixel comes from a photo and geometry only says how far away it is. What a photo hides comes from the same photo with things removed, and the difference between two steps gives the cut-outs. The scroll brings an item; time assembles it.
   Evidence: owner review on both devices; first and last view equal to their photos (under 4 of 255); `photo-check.mjs`.
   Status: promoted to photo-journey.md
+
+- 2026-12-23 · invented café · photo journey, one-order test: an agent with only the README sentence
+  Defect: three. Neither the agent nor its reviewer saw the first two.
+  - Both flower pots of the facade had holes, with the wall showing through. The sheet that promises everything that was cut out left the street out.
+  - The foot of the bar spread over the floor like a skirt: the back was measured at the wall, and the bar stands in front of it.
+  - The browser could not be installed in a sandbox that lets only the project be written. With the npm cache in its usual place, no package can.
+  Rule: a sheet that says "everything" is checked for everything. A part of a thing may be almost the colour of the wall: its hue tells it from a gap, once the tone of the whole emptied photo is discounted (image models often return it warmer). A bar counts as the back wall. Packages and browser go inside the project.
+  Evidence: in the photos of three places, the gaps that stay open measure up to 11 in hue and the parts recovered 14 to 26. A few real gaps of 14 to 17 are filled too, which does not show in the walk. The items come out byte for byte the same.
+  Status: fixed in scripts/photo-journey/ (look.mjs, pixels.mjs), pinned in photo-check.mjs; promoted to photo-journey.md (steps 1 and 3)

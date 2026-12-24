@@ -551,11 +551,12 @@
       }
       if (TRACK && TRACK.snap) {
         // listened to on the element touched: if it is a word of a title that changes meanwhile, it is no longer in the page
-        // when the finger leaves, and window never hears about it
+        // when the finger leaves, and window never hears about it. Not `once`: with two fingers on it, the first to leave would
+        // take the listener away
         const leave = (e) => { finger = e.touches.length > 0; wake(); };
         listen(window, 'touchstart', (e) => {
           finger = true;
-          ['touchend', 'touchcancel'].forEach((type) => e.target.addEventListener(type, leave, { passive: true, once: true }));
+          ['touchend', 'touchcancel'].forEach((type) => e.target.addEventListener(type, leave, { passive: true }));
         }, { passive: true });
       }
 

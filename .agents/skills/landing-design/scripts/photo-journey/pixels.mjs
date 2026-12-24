@@ -126,9 +126,10 @@ export function align(a, b, skip = null) {
  *   below         b made good: a's own pixels wherever nothing was taken away. color over below is a again
  */
 export function peel(a, b, { where = null, fine = null, whole = null, over = 26, k = 1, small = 90, crumb = 0, solid = false } = {}) {
-  const { W, H } = a, n = W * H, r = Math.max(1, Math.round(k)), known = new Float32Array(n), gap = new Float32Array(n * 3), diff = new Float32Array(n); let shift = null, light = null, D, m, hue = new Float32Array(n);
-  { for (let i = 0; i < n; i++) { let ab = 0, bb = 1, v = 0; for (let c = 0; c < 3; c++) { ab += a.d[i * 4 + c] * b.d[i * 4 + c]; bb += b.d[i * 4 + c] ** 2; }      // what is left once b is darkened as much as it takes: 0 in a shadow
-    for (let c = 0; c < 3; c++) v = Math.max(v, Math.abs(a.d[i * 4 + c] - Math.min(1, ab / bb) * b.d[i * 4 + c])); hue[i] = v; } hue = soften(hue, W, H, r, 1); }
+  const { W, H } = a, n = W * H, r = Math.max(1, Math.round(k)), known = new Float32Array(n), gap = new Float32Array(n * 3), diff = new Float32Array(n); let shift = null, light = null, D, m;
+  // what is left once b, seen in that tone, is darkened as much as it takes: 0 in a shadow
+  const hues = (tone) => { const v = new Float32Array(n), q = [0, 0, 0]; for (let i = 0; i < n; i++) { let ab = 0, bb = 1; for (let c = 0; c < 3; c++) { q[c] = b.d[i * 4 + c] * tone[c]; ab += a.d[i * 4 + c] * q[c]; bb += q[c] ** 2; }
+    for (let c = 0; c < 3; c++) v[i] = Math.max(v[i], Math.abs(a.d[i * 4 + c] - Math.min(1, ab / bb) * q[c])); } return soften(v, W, H, r, 1); }, hue = hues([1, 1, 1]);
   // food: another colour than what is behind it, or rough where that is smooth (a crust on a soup). What is only darker is its shadow
   const rough = ({ d }) => { const g = Float32Array.from({ length: n }, (_, i) => 0.3 * d[i * 4] + 0.6 * d[i * 4 + 1] + 0.1 * d[i * 4 + 2]), s = soften(g, W, H, 2 * r, 1); return soften(g.map((v, i) => Math.abs(v - s[i])), W, H, 2 * r, 1); }, A = rough(a), B = rough(b);
   const food = () => { const crust = grow(grow(Uint8Array.from(D, (v, i) => (v > over && A[i] > B[i] + 4 ? 1 : 0)), W, H, -3 * r), W, H, 3 * r); return Uint8Array.from(hue, (v, i) => ((v > over && D[i] > over) || crust[i] ? 1 : 0)); };
@@ -148,7 +149,12 @@ export function peel(a, b, { where = null, fine = null, whole = null, over = 26,
   for (let i = 0; i < n; i++) if (!open[i] && !fine?.[i] && !whole?.[i]) m[i] = 0;
   m = grow(grow(m, W, H, thick), W, H, -thick); if (where) for (let i = 0; i < n; i++) if (!where[i]) m[i] = 0;
   const lands = islands(m, W), least = Math.max(area, crumb * lands.reduce((v, q) => Math.max(v, q.length), 0)); for (const q of lands) if (q.length < least && !fine?.[q[0]]) for (const i of q) m[i] = 0;
-  for (const q of islands(m.map((v) => 1 - v), W)) if (q.length < 3 * area) for (const i of q) m[i] = 1;
+  // through a gap one sees the same wall, or its shadow: an enclosed hole of another hue is a part of the thing, however little it differs.
+  // b may come back warmer or cooler as a whole: that is measured where nothing was taken away
+  // shortcut: one tone for the whole photo. If one side comes back much warmer, cooler or darker than the other, good gaps are filled: then, measure it around each thing
+  const tone = (c) => { const v = []; for (let i = 0; i < n; i += 5) if (!where[i]) v.push((a.d[i * 4 + c] + 1) / (b.d[i * 4 + c] + 1)); return Float32Array.from(v).sort()[v.length >> 1] ?? 1; }, own = solid && where && hues([0, 1, 2].map(tone));
+  const lost = (q) => own && q.every((i) => where[i]) && q.reduce((s, i) => s + (own[i] > over / 2), 0) > q.length / 2;
+  for (const q of islands(m.map((v) => 1 - v), W)) if (q.length < 3 * area || lost(q)) for (const i of q) m[i] = 1;
   if (!solid) for (let i = 0; i < n; i++) { let v = 0; for (let c = 0; c < 3; c++) v = Math.max(v, Math.abs(a.d[i * 4 + c] - b.d[i * 4 + c] - shift[i * 3 + c])); diff[i] = v; }
   const inner = grow(m, W, H, -2 * r), outer = grow(m, W, H, 2 * r), alpha = new Float32Array(n), below = Buffer.from(a.d), color = Buffer.from(a.d), R = 3 * r;
   const top = new Float32Array(n), row = new Float32Array(n);      // the strongest difference near each pixel: that of the thing itself
