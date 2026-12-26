@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push replaces the previous run of its pull request. On main every run finishes.
+  group: ci-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Template tests
+        run: node --test 'tests/**/*.test.mjs'
+
+      - name: Scripts parse
+        run: |
+          git ls-files -z '*.sh' | xargs -0 -r -n1 bash -n
+          git ls-files -z '*.mjs' '*.js' | xargs -0 -r -n1 node --check
+          git ls-files -z '*.py' | xargs -0 -r -n1 python3 -m py_compile
+
+      # New project: replace this step with its own install, lint, types, tests and build.
+      - name: Project checks
+        run: |
+          if [ -n "$(git ls-files '*package.json' '*pyproject.toml' '*Cargo.toml')" ]; then
+            echo "::error file=.github/workflows/ci.yml::Replace this step with the checks of this project"
+            exit 1
+          fi

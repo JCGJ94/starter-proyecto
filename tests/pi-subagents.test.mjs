@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import path from "node:path";
 import {
   buildInvocation,
   extractFinalText,
@@ -12,6 +13,9 @@ import {
 } from "../.pi/extensions/portable-agents-core.mjs";
 
 const root = "C:/workspace/project";
+// Absolute on the system that runs the test: a "C:/" path is relative on Linux and macOS.
+const plannerPrompt = path.resolve("/workspace/project/.pi/agents/planner.md");
+const explorerPrompt = path.resolve("/project/explorer.md");
 
 test("accepts exactly the four declared roles and nonblank bounded tasks", () => {
   assert.deepEqual(validateRequest("explorer", " inspect "), { role: "explorer", task: "inspect" });
@@ -30,22 +34,22 @@ test("assigns explicit role-specific builtin allowlists", () => {
 
 test("builds isolated child arguments with absolute role prompt, model and no recursion", () => {
   const call = buildInvocation({
-    role: "planner", task: "plan this", promptPath: "C:/workspace/project/.pi/agents/planner.md",
+    role: "planner", task: "plan this", promptPath: plannerPrompt,
     model: "provider/model", currentScript: "C:/pi/dist/cli.js", execPath: "C:/node.exe", exists: () => true,
   });
   assert.equal(call.command, "C:/node.exe");
   assert.deepEqual(call.args, [
     "C:/pi/dist/cli.js", "--mode", "json", "-p", "--no-session", "--no-extensions",
     "--no-skills", "--no-prompt-templates", "--tools", "read,grep,find,ls,edit,write",
-    "--append-system-prompt", "C:/workspace/project/.pi/agents/planner.md", "--model", "provider/model",
+    "--append-system-prompt", plannerPrompt, "--model", "provider/model",
     "--", "Task: plan this",
   ]);
   assert.deepEqual(buildInvocation({
-    role: "explorer", task: "inspect", promptPath: "C:/project/explorer.md", currentScript: "missing.js",
+    role: "explorer", task: "inspect", promptPath: explorerPrompt, currentScript: "missing.js",
     execPath: "C:/node.exe", exists: () => false,
   }), { command: "pi", args: [
     "--mode", "json", "-p", "--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates",
-    "--tools", "read,grep,find,ls", "--append-system-prompt", "C:/project/explorer.md", "--", "Task: inspect",
+    "--tools", "read,grep,find,ls", "--append-system-prompt", explorerPrompt, "--", "Task: inspect",
   ] });
 });
 
