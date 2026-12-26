@@ -9,7 +9,7 @@ gh repo clone JCGJ94/starter-proyecto mi-cliente   # o «Use this template» en 
 cd mi-cliente && rm -rf .git archive && git init
 ```
 
-1. Rellena `AGENTS.md` (nombre, stack, comandos) y `docs/constitution.md`. Pon los mismos comandos (instalar, lint, tipos, pruebas, build) en `.github/workflows/ci.yml`: GitHub los ejecutará en cada PR.
+1. Rellena `AGENTS.md` (nombre, stack, comandos) y `docs/constitution.md`. Pon los mismos comandos (instalar, lint, tipos, pruebas, build) en `.github/workflows/ci.yml`: GitHub los ejecutará en cada PR. En cuanto haya un `package.json`, la comprobación sale en rojo hasta que los pongas.
 2. Deja el material del cliente en `docs/context/` (ver su README).
 3. Arranca el coordinador (`claude --agent coordinator` u OpenCode con el agente `coordinator`) y pídele la spec: «Lee AGENTS.md, sección Empieza aquí, y redacta la spec 001».
 4. Responde las preguntas abiertas y **aprueba la spec**, incluidas sus «Autorizaciones de ejecución».

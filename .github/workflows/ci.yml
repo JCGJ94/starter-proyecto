@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A new push replaces the previous run of its pull request. On main every run finishes.
+  group: ci-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -29,7 +30,14 @@ jobs:
 
       - name: Scripts parse
         run: |
-          git ls-files '*.sh' | xargs -r -n1 bash -n
-          git ls-files '*.mjs' '*.js' | xargs -r -n1 node --check
+          git ls-files -z '*.sh' | xargs -0 -r -n1 bash -n
+          git ls-files -z '*.mjs' '*.js' | xargs -0 -r -n1 node --check
+          git ls-files -z '*.py' | xargs -0 -r -n1 python3 -m py_compile
 
-      # New project: add its own install, lint, types, tests and build here.
+      # New project: replace this step with its own install, lint, types, tests and build.
+      - name: Project checks
+        run: |
+          if [ -e package.json ]; then
+            echo "::error file=.github/workflows/ci.yml::Replace this step with the checks of this project"
+            exit 1
+          fi
