@@ -37,7 +37,7 @@ jobs:
       # New project: replace this step with its own install, lint, types, tests and build.
       - name: Project checks
         run: |
-          if [ -e package.json ] || [ -e pyproject.toml ] || [ -e Cargo.toml ]; then
+          if [ -n "$(git ls-files '*package.json' '*pyproject.toml' '*Cargo.toml')" ]; then
             echo "::error file=.github/workflows/ci.yml::Replace this step with the checks of this project"
             exit 1
           fi
